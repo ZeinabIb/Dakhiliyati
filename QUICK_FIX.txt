@@ -1,0 +1,31 @@
+═══════════════════════════════════════════════════════════════
+  QUICK FIX - Add Google Cloud Credentials to .env
+═══════════════════════════════════════════════════════════════
+
+STEP 1: Open your .env file
+   Location: C:\Users\zahra\OneDrive\Desktop\lau\project\dakhiliyati\dakhiliyati\.env
+
+STEP 2: Add this EXACT line at the end of the file:
+   
+   GOOGLE_APPLICATION_CREDENTIALS=C:\Users\zahra\OneDrive\Desktop\lau\project\dakhiliyati\dakhiliyati\storage\app\google-credentials.json
+
+STEP 3: Get Google Cloud Credentials (5 minutes)
+   1. Go to: https://console.cloud.google.com/
+   2. Create/Select a project
+   3. Enable "Cloud Vision API" (APIs & Services > Library)
+   4. Create Service Account (APIs & Services > Credentials)
+      - Name: id-reader
+      - Role: Cloud Vision API User
+   5. Download JSON key
+   6. Save as: google-credentials.json
+   7. Place in: storage/app/google-credentials.json
+
+STEP 4: Clear cache
+   php artisan config:clear
+
+STEP 5: Refresh the page and try again!
+
+═══════════════════════════════════════════════════════════════
+  The error happens because .env doesn't have the credentials yet!
+═══════════════════════════════════════════════════════════════
+

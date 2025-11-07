@@ -1,0 +1,39 @@
+═══════════════════════════════════════════════════════════════
+  IMMEDIATE FIX - DO THIS NOW
+═══════════════════════════════════════════════════════════════
+
+THE PROBLEM:
+Your .env file is missing the Google Cloud credentials line.
+
+THE FIX (2 steps):
+
+STEP 1: Open this file in a text editor:
+   C:\Users\zahra\OneDrive\Desktop\lau\project\dakhiliyati\dakhiliyati\.env
+
+STEP 2: Add this EXACT line at the very end of the file:
+   
+   GOOGLE_APPLICATION_CREDENTIALS=C:\Users\zahra\OneDrive\Desktop\lau\project\dakhiliyati\dakhiliyati\storage/app/google-credentials.json
+
+STEP 3: Save the file
+
+STEP 4: Get the credentials file:
+   - Go to: https://console.cloud.google.com/
+   - Follow the setup guide
+   - Download the JSON key
+   - Save it as: storage/app/google-credentials.json
+
+STEP 5: Run this command:
+   php artisan config:clear
+
+STEP 6: Verify:
+   php artisan google:check
+
+═══════════════════════════════════════════════════════════════
+
+IMPORTANT: 
+- The .env file MUST have that line for it to work
+- The credentials JSON file MUST exist at that path
+- You MUST run: php artisan config:clear after adding it
+
+═══════════════════════════════════════════════════════════════
+

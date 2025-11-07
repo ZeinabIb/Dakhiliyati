@@ -1,0 +1,887 @@
+// ID Reader - Google Cloud Vision API OCR
+
+// Check configuration status on page load
+async function checkConfigStatus() {
+    try {
+        const response = await fetch('/admin/id-reader/check-config');
+        const status = await response.json();
+        
+        const configStatusDiv = document.getElementById('config-status');
+        if (!configStatusDiv) return;
+        
+        const isConfigured = (status.config_credentials_path && status.config_credentials_path !== 'NOT SET' && status.file_exists === 'YES') ||
+                            (status.config_credentials_json && status.config_credentials_json !== 'NOT SET');
+        
+        if (isConfigured) {
+            configStatusDiv.className = 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4 mt-6';
+            configStatusDiv.innerHTML = `
+                <div class="flex items-start">
+                    <svg class="h-5 w-5 text-green-600 dark:text-green-400 mt-0.5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                    </svg>
+                    <div>
+                        <p class="text-sm font-semibold text-green-800 dark:text-green-200">Google Cloud Vision API is configured!</p>
+                        <p class="text-sm text-green-700 dark:text-green-300 mt-1">You can now upload ID images to extract information.</p>
+                    </div>
+                </div>
+            `;
+        }
+    } catch (error) {
+        console.error('Error checking config:', error);
+    }
+}
+
+// Wait for DOM to be ready
+document.addEventListener('DOMContentLoaded', () => {
+    // Check configuration status
+    checkConfigStatus();
+    // Setup drag and drop for front ID
+    const frontDropzone = document.getElementById('front-dropzone');
+    const frontInput = document.getElementById('front-input');
+    const frontPreview = document.getElementById('front-preview');
+    const frontImage = document.getElementById('front-image');
+    const frontPlaceholder = document.getElementById('front-placeholder');
+    const frontLoading = document.getElementById('front-loading');
+
+    // Setup drag and drop for back ID
+    const backDropzone = document.getElementById('back-dropzone');
+    const backInput = document.getElementById('back-input');
+    const backPreview = document.getElementById('back-preview');
+    const backImage = document.getElementById('back-image');
+    const backPlaceholder = document.getElementById('back-placeholder');
+    const backLoading = document.getElementById('back-loading');
+
+    // Common drag and drop handlers
+    function setupDropzone(dropzone, input, preview, image, placeholder, loading, side) {
+        // Click to upload
+        dropzone.addEventListener('click', () => input.click());
+        
+        // Drag and drop
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('border-blue-500', 'bg-blue-50', 'dark:bg-blue-900');
+        });
+        
+        dropzone.addEventListener('dragleave', () => {
+            dropzone.classList.remove('border-blue-500', 'bg-blue-50', 'dark:bg-blue-900');
+        });
+        
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-blue-500', 'bg-blue-50', 'dark:bg-blue-900');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0], input, preview, image, placeholder, loading, side);
+            }
+        });
+        
+        input.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0], input, preview, image, placeholder, loading, side);
+            }
+        });
+    }
+
+    async function handleFile(file, input, preview, image, placeholder, loading, side) {
+        if (!file.type.startsWith('image/')) {
+            alert('Please upload an image file');
+            return;
+        }
+        
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+            const imageUrl = e.target.result;
+            image.src = imageUrl;
+            preview.classList.remove('hidden');
+            placeholder.classList.add('hidden');
+            loading.classList.remove('hidden');
+            
+            try {
+                // Send image to backend for Google Cloud Vision OCR
+                await processImageWithGoogleOCR(file, side);
+            } catch (error) {
+                console.error('Error processing image:', error);
+                alert('Error processing image: ' + (error.message || 'Please try again.'));
+            } finally {
+                loading.classList.add('hidden');
+            }
+        };
+        reader.readAsDataURL(file);
+    }
+
+    // Process image using Google Cloud Vision API via backend
+    async function processImageWithGoogleOCR(file, side) {
+        const formData = new FormData();
+        formData.append('image', file);
+        formData.append('side', side);
+
+        // Update loading text
+        const loadingElements = document.querySelectorAll(`[id$="-loading"] p`);
+        loadingElements.forEach(el => {
+            if (el.textContent.includes('Processing')) {
+                el.textContent = 'Processing with Google Cloud Vision...';
+            }
+        });
+
+        try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            
+            if (!csrfToken) {
+                throw new Error('CSRF token not found. Please refresh the page.');
+            }
+
+            const response = await fetch('/admin/id-reader/ocr', {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json',
+                },
+                body: formData
+            });
+
+            // Check if response is actually JSON
+            const contentType = response.headers.get('content-type');
+            if (!contentType || !contentType.includes('application/json')) {
+                const text = await response.text();
+                console.error('Non-JSON response received:', text.substring(0, 500));
+                throw new Error('Server returned an error page. Check console for details. Status: ' + response.status);
+            }
+
+            const data = await response.json();
+
+            if (!response.ok || !data.success) {
+                // Show detailed error message
+                let errorMessage = data.error || 'OCR processing failed';
+                
+                // Show original error in console for debugging
+                if (data.original_error) {
+                    console.error('Original error:', data.original_error);
+                }
+                if (data.error_type) {
+                    console.error('Error type:', data.error_type);
+                }
+                
+                // Check if this is a billing error
+                if (data.details && data.details.billing_required) {
+                    // Show billing error modal
+                    showBillingErrorModal(errorMessage, data.details);
+                    return;
+                }
+                
+                // If there are details, format them nicely
+                if (data.details) {
+                    console.error('Configuration Details:', data.details);
+                    
+                    // Create a detailed error display
+                    const errorDiv = document.createElement('div');
+                    errorDiv.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+                    errorDiv.innerHTML = `
+                        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+                            <div class="p-6">
+                                <div class="flex justify-between items-center mb-4">
+                                    <h3 class="text-xl font-bold text-red-600 dark:text-red-400">Configuration Error</h3>
+                                    <button onclick="this.closest('.fixed').remove()" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+                                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="space-y-4">
+                                    <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded p-4">
+                                        <pre class="text-sm text-red-800 dark:text-red-200 whitespace-pre-wrap font-mono">${errorMessage}</pre>
+                                    </div>
+                                    ${data.details ? `
+                                    <div class="bg-gray-50 dark:bg-gray-700 rounded p-4">
+                                        <h4 class="font-semibold mb-2 text-gray-900 dark:text-white">Configuration Details:</h4>
+                                        <ul class="space-y-1 text-sm text-gray-700 dark:text-gray-300">
+                                            <li>• .env file: ${data.details.env_file_exists ? '✅ Found' : '❌ Not found'}</li>
+                                            <li>• GOOGLE_APPLICATION_CREDENTIALS: ${data.details.env_credentials_path}</li>
+                                            <li>• GOOGLE_CREDENTIALS_JSON: ${data.details.env_credentials_json}</li>
+                                            <li>• Config loaded: ${data.details.config_credentials_path !== 'NOT SET' || data.details.config_credentials_json !== 'NOT SET' ? '✅ Yes' : '❌ No'}</li>
+                                            ${data.details.credentials_file_exists !== undefined ? `<li>• Credentials file: ${data.details.credentials_file_exists ? '✅ Exists' : '❌ Not found'}</li>` : ''}
+                                        </ul>
+                                    </div>
+                                    ` : ''}
+                                    <div class="flex space-x-2">
+                                        <a href="/admin/id-reader/setup" class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 text-sm">
+                                            📋 Setup Instructions
+                                        </a>
+                                        <a href="/admin/id-reader/check-config" target="_blank" class="px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm">
+                                            🔍 Check Config
+                                        </a>
+                                        <button onclick="this.closest('.fixed').remove()" class="px-4 py-2 bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 rounded hover:bg-gray-400 dark:hover:bg-gray-500 text-sm">
+                                            Close
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    document.body.appendChild(errorDiv);
+                }
+                
+                throw new Error(errorMessage);
+            }
+
+            const text = data.text || '';
+            console.log(`Extracted text from ${side}:`, text);
+
+            // Show extracted text in debug panel
+            showExtractedText(side, text);
+
+            // Clean the text first
+            const cleanedText = cleanText(text);
+            console.log(`Cleaned text from ${side}:`, cleanedText);
+
+            if (side === 'front') {
+                extractFrontData(cleanedText, text);
+            } else {
+                extractBackData(cleanedText, text);
+            }
+        } catch (error) {
+            console.error('OCR Error:', error);
+            throw error;
+        }
+    }
+
+    // Show extracted text for debugging
+    function showExtractedText(side, text) {
+        // Show debug panel
+        const debugPanel = document.getElementById('ocr-debug-panel');
+        if (debugPanel) {
+            debugPanel.classList.remove('hidden');
+        }
+        
+        // Create or update debug content
+        let content = document.getElementById('ocr-debug-content');
+        if (!content) return;
+        
+        const sideDiv = document.getElementById(`ocr-debug-${side}`);
+        if (sideDiv) {
+            sideDiv.textContent = `${side.toUpperCase()}: ${text.substring(0, 500)}${text.length > 500 ? '...' : ''}`;
+        } else {
+            const div = document.createElement('div');
+            div.id = `ocr-debug-${side}`;
+            div.className = 'font-mono text-xs break-words text-gray-700 dark:text-gray-300';
+            div.textContent = `${side.toUpperCase()}: ${text.substring(0, 500)}${text.length > 500 ? '...' : ''}`;
+            content.appendChild(div);
+        }
+    }
+
+    // Clean OCR text - remove common OCR errors
+    function cleanText(text) {
+        return text
+            .replace(/\s+/g, ' ') // Multiple spaces to single space
+            .replace(/[|]/g, '') // Remove pipe characters
+            .replace(/[`'"]/g, '') // Remove quotes
+            .trim();
+    }
+
+    // Convert Arabic numerals to Western numerals
+    // Handles both Arabic-Indic (٠-٩) and Persian/Arabic-Indic (۰-۹) digits
+    function arabicToWestern(text) {
+        // Arabic-Indic digits (U+0660-U+0669)
+        const arabicNumerals = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+        // Persian/Arabic-Indic digits (U+06F0-U+06F9)
+        const persianNumerals = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+        const westernNumerals = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+        let result = text;
+        
+        // Convert Arabic-Indic digits
+        arabicNumerals.forEach((arabic, index) => {
+            result = result.replace(new RegExp(arabic, 'g'), westernNumerals[index]);
+        });
+        
+        // Convert Persian/Arabic-Indic digits
+        persianNumerals.forEach((persian, index) => {
+            result = result.replace(new RegExp(persian, 'g'), westernNumerals[index]);
+        });
+        
+        return result;
+    }
+
+    // Extract number from text (handles both Arabic and Western numerals)
+    function extractNumber(text) {
+        const converted = arabicToWestern(text);
+        const match = converted.match(/[\d]+/g);
+        if (match) {
+            return match.sort((a, b) => b.length - a.length)[0];
+        }
+        return '';
+    }
+
+    function extractFrontData(cleanedText, originalText) {
+        const text = cleanedText;
+        const original = originalText;
+        
+        // Extract name (الاسم)
+        let nameMatch = text.match(/الاسم\s*[:：]\s*([^\n\r]+?)(?:\n|$|الشهرة|اسم|ال)/i) || 
+                       text.match(/الاسم[:\s]*([^\n\r]+?)(?=\n|$|الشهرة|اسم|ال)/i) ||
+                       original.match(/الاسم\s*[:：]\s*([^\n\r]+?)(?:\n|$|الشهرة|اسم|ال)/i);
+        if (nameMatch) {
+            let name = nameMatch[1].trim();
+            name = name.replace(/[|]/g, '').replace(/\s+/g, ' ').trim();
+            const arabicParts = name.match(/[\u0600-\u06FF]+/g);
+            if (arabicParts && arabicParts.length > 0) {
+                document.getElementById('name').value = arabicParts.join(' ').trim();
+            } else if (name.match(/[\u0600-\u06FF]/) && name.length < 30) {
+                document.getElementById('name').value = name.trim();
+            }
+        }
+        
+        // Extract surname (الشهرة)
+        let surnameMatch = text.match(/الشهرة\s*[:：]\s*([^\n\r]+?)(?:\n|$|اسم|محل)/i) ||
+                          text.match(/الشهرة[:\s]*([^\n\r]+?)(?=\n|$|اسم|محل|ال)/i) ||
+                          original.match(/الشهرة\s*[:：]\s*([^\n\r]+?)(?:\n|$|اسم|محل)/i);
+        if (surnameMatch) {
+            let surname = surnameMatch[1].trim();
+            surname = surname.replace(/[|]/g, '').replace(/\s+/g, ' ').trim();
+            const arabicParts = surname.match(/[\u0600-\u06FF]+/g);
+            if (arabicParts && arabicParts.length > 0) {
+                document.getElementById('surname').value = arabicParts.join(' ').trim();
+            } else if (surname.match(/[\u0600-\u06FF]/) && surname.length < 30) {
+                document.getElementById('surname').value = surname.trim();
+            }
+        }
+        
+        // Extract father's name (اسم الأب)
+        let fatherMatch = text.match(/اسم\s*الاب\s*[:：]\s*([^\n\r]+?)(?:\n|$|اسم|محل)/i) ||
+                         text.match(/اسم\s*الأب\s*[:：]\s*([^\n\r]+?)(?:\n|$|اسم)/i) ||
+                         original.match(/اسم\s*الاب\s*[:：]\s*([^\n\r]+?)(?:\n|$|اسم|محل)/i) ||
+                         text.match(/اسم\s*الاب[:\s]*([^\n\r]+?)(?=\n|$|اسم|محل|ال)/i);
+        if (fatherMatch) {
+            let father = fatherMatch[1].trim();
+            father = father.replace(/[|]/g, '').replace(/\s+/g, ' ').trim();
+            const arabicParts = father.match(/[\u0600-\u06FF]+/g);
+            if (arabicParts && arabicParts.length > 0) {
+                document.getElementById('father_name').value = arabicParts.join(' ').trim();
+            } else if (father.match(/[\u0600-\u06FF]/) && father.length < 30) {
+                document.getElementById('father_name').value = father.trim();
+            }
+        }
+        
+        // Extract mother's name (اسم الأم)
+        let motherMatch = text.match(/اسم\s*الام\s*وشهرتها\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+                          text.match(/اسم\s*الأم\s*وشهرتها\s*[:：]\s*([^\n\r]+?)(?:\n|$)/i) ||
+                          original.match(/اسم\s*الام\s*وشهرتها\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+                          text.match(/اسم\s*الام[:\s]*([^\n\r]+?)(?:\n|$|محل|ال)/i) ||
+                          original.match(/اسم\s*الام[:\s]*([^\n\r]+?)(?:\n|$|محل|ال)/i);
+        if (motherMatch) {
+            let mother = motherMatch[1].trim();
+            mother = mother.replace(/Wes\s*/gi, '').replace(/\s*3\s*/g, ' ').replace(/[|©\[\]\u200E\u200F]/g, '').replace(/\s+/g, ' ').trim();
+            const arabicWords = mother.match(/[\u0600-\u06FF]+/g) || [];
+            const englishWords = mother.match(/[A-Za-z]{2,}/g) || [];
+            const allWords = [...arabicWords, ...englishWords];
+            if (allWords.length > 0) {
+                document.getElementById('mother_name').value = allWords.join(' ').trim();
+            } else if (mother.trim().length > 0 && mother.trim().length < 50) {
+                const cleaned = mother.replace(/[^\u0600-\u06FF\sA-Za-z]/g, '').trim();
+                if (cleaned.length > 0) {
+                    document.getElementById('mother_name').value = cleaned;
+                }
+            }
+        }
+        
+        // Extract place of birth (محل الولادة)
+        let placeMatch = text.match(/محل\s*ال[ؤو]لادة\s*[:：]\s*([^\n\r]+?)(?:\n|$|تاريخ|IREEVRR)/i) ||
+                        text.match(/محل\s*ال[ؤو]لادة[:\s]*([^\n\r]+?)(?=\n|$|تاريخ|IREEVRR)/i) ||
+                        original.match(/محل\s*ال[ؤو]لادة\s*[:：]\s*([^\n\r]+?)(?:\n|$|تاريخ|IREEVRR)/i);
+        if (placeMatch) {
+            let place = placeMatch[1].trim();
+            place = place.replace(/IREEVRR.*$/i, '').replace(/FERRER.*$/i, '').replace(/PIF.*$/i, '').trim();
+            place = place.replace(/([\u0600-\u06FF]+)\s+ك([\u0600-\u06FF]+)/, '$1ك$2');
+            place = place.replace(/([\u0600-\u06FF]+)([A-Za-z]+)/g, '$1 $2');
+            const arabicWords = place.match(/[\u0600-\u06FF]+/g) || [];
+            const englishWords = place.match(/[A-Za-z]{3,}/g) || [];
+            const allWords = [...arabicWords, ...englishWords];
+            if (allWords.length > 0) {
+                document.getElementById('place_of_birth').value = allWords.join(' ').trim();
+            } else {
+                const cleaned = place.replace(/[^\u0600-\u06FF\sA-Za-z]/g, '').trim();
+                if (cleaned.length > 0 && cleaned.length < 50) {
+                    document.getElementById('place_of_birth').value = cleaned;
+                }
+            }
+        }
+        
+        // Extract date of birth (تاريخ الولادة)
+        let dobMatch = text.match(/تاريخ\s*ال[ؤو]لادة\s*[:：]?\s*([\d٠-٩\/\-]{6,15})/i) ||
+                       text.match(/تاريخ\s*ال[ؤو]لادة[:\s]*([\d٠-٩\/\-]{6,15})/i) ||
+                       original.match(/تاريخ\s*ال[ؤو]لادة\s*[:：]?\s*([\d٠-٩\/\-]{6,15})/i);
+        if (!dobMatch) {
+            dobMatch = text.match(/([\d٠-٩]{4}[\/\-][\d٠-٩]{1,2}[\/\-][\d٠-٩]{1,2})/) ||
+                      original.match(/([\d٠-٩]{4}[\/\-][\d٠-٩]{1,2}[\/\-][\d٠-٩]{1,2})/);
+        }
+        if (dobMatch) {
+            let dob = arabicToWestern(dobMatch[1].trim());
+            dob = dob.replace(/[^\d٠-٩\/\-]/g, '');
+            dob = arabicToWestern(dob);
+            if (dob.length >= 6) {
+                document.getElementById('date_of_birth').value = dob;
+            }
+        }
+        
+        // Extract ID number (رقم الهوية)
+        let idMatch = text.match(/رقم\s*الهوية\s*[:：]?\s*([\d٠-٩]{8,15})/i) ||
+                     text.match(/رقم\s*الهوية[:\s]*([\d٠-٩]{8,15})/i) ||
+                     original.match(/رقم\s*الهوية\s*[:：]?\s*([\d٠-٩]{8,15})/i);
+        if (!idMatch) {
+            const mixedNumbers = original.match(/[0-9٠-٩]{8,}[A-Za-z]?[0-9٠-٩]{1,}/g) ||
+                                original.match(/[A-Za-z]{2,}[0-9٠-٩]{8,}/g);
+            if (mixedNumbers && mixedNumbers.length > 0) {
+                const longest = mixedNumbers.sort((a, b) => {
+                    const aDigits = a.replace(/[^\d٠-٩]/g, '').length;
+                    const bDigits = b.replace(/[^\d٠-٩]/g, '').length;
+                    return bDigits - aDigits;
+                })[0];
+                const digitsOnly = longest.replace(/[^\d٠-٩]/g, '');
+                if (digitsOnly.length >= 8) {
+                    idMatch = [null, digitsOnly];
+                }
+            }
+            if (!idMatch) {
+                const numbers = original.match(/[\d٠-٩]{8,15}/g);
+                if (numbers && numbers.length > 0) {
+                    const sorted = numbers.sort((a, b) => b.length - a.length);
+                    idMatch = [null, sorted[0]];
+                }
+            }
+        }
+        if (idMatch) {
+            let idNum = arabicToWestern(idMatch[1].trim());
+            idNum = idNum.replace(/[^\d]/g, '');
+            if (idNum.length >= 8) {
+                document.getElementById('id_number').value = idNum;
+            }
+        }
+    }
+
+    function extractBackData(cleanedText, originalText) {
+        const text = cleanedText;
+        const original = originalText;
+        
+        // Extract gender (الجنس)
+        let genderMatch = text.match(/الجنس\s*[:：]\s*([^\n\r]+?)(?:\n|$|الوضع)/i) ||
+                         text.match(/الجنس[:\s]*([^\n\r]+?)(?=\n|$|الوضع)/i) ||
+                         original.match(/الجنس\s*[:：]\s*([^\n\r]+?)(?:\n|$|الوضع)/i) ||
+                         text.match(/(أنثى|ذكر|رجل|امرأة)/i) ||
+                         original.match(/(أنثى|ذكر|رجل|امرأة)/i);
+        if (genderMatch) {
+            let gender = genderMatch[1] || genderMatch[0];
+            gender = gender.replace(/[|]/g, '').trim();
+            const genderWord = gender.match(/(أنثى|ذكر|رجل|امرأة)/i);
+            if (genderWord) {
+                document.getElementById('gender').value = genderWord[1];
+            } else if (gender.length > 0 && gender.length < 20) {
+                const arabicOnly = gender.match(/[\u0600-\u06FF]+/)?.[0];
+                if (arabicOnly) {
+                    document.getElementById('gender').value = arabicOnly;
+                }
+            }
+        }
+        
+        // Extract marital status (الوضع العائلي)
+        let maritalMatch = text.match(/الوضع\s*العائلي\s*[:：]\s*([^\n\r]+?)(?:\n|$|رقم)/i) ||
+                          text.match(/الوضع\s*العائلي[:\s]*([^\n\r]+?)(?=\n|$|رقم|سيف)/i) ||
+                          original.match(/الوضع\s*العائلي\s*[:：]\s*([^\n\r]+?)(?:\n|$|رقم)/i) ||
+                          text.match(/(متأهلة|متزوجة|أعزب|عزباء|مطلق|مطلقة)/i) ||
+                          original.match(/(متأهلة|متزوجة|أعزب|عزباء|مطلق|مطلقة)/i);
+        if (maritalMatch) {
+            let marital = maritalMatch[1] || maritalMatch[0];
+            marital = marital.replace(/[|]/g, '').trim();
+            const statusMatch = marital.match(/(متأهلة|متزوجة|أعزب|عزباء|مطلق|مطلقة)/i);
+            if (statusMatch) {
+                document.getElementById('marital_status').value = statusMatch[1];
+            } else if (marital.length > 0 && marital.length < 30) {
+                const arabicOnly = marital.match(/[\u0600-\u06FF]+/)?.[0];
+                if (arabicOnly) {
+                    document.getElementById('marital_status').value = arabicOnly;
+                }
+            }
+        }
+        
+        // Extract husband's name (اسم الزوج)
+        let husbandMatch = text.match(/متأهلة\s*من\s*([^\n\r]+?)(?:\n|$|رقم|سجل)/i) ||
+                          text.match(/متأهلةمن\s*([^\n\r]+?)(?:\n|$|رقم|سجل)/i) ||
+                          original.match(/متأهلةمن\s*([^\n\r]+?)(?:\n|$|رقم|سجل)/i) ||
+                          text.match(/من\s*([^\n\r]+?)(?:\n|$|رقم|سجل)/i);
+        if (husbandMatch) {
+            let husband = husbandMatch[1] || '';
+            husband = husband.replace(/[|]/g, '').trim();
+            husband = husband.replace(/([\u0600-\u06FF]+)\s+([\u0600-\u06FF])$/, '$1$2');
+            husband = husband.replace(/([\u0600-\u06FF]{3,})([\u0600-\u06FF]{2,})/g, '$1 $2');
+            const arabicWords = husband.match(/[\u0600-\u06FF]+/g);
+            if (arabicWords && arabicWords.length > 0) {
+                document.getElementById('husband_name').value = arabicWords.join(' ').trim();
+            } else {
+                const arabicOnly = husband.match(/[\u0600-\u06FF\s]+/)?.[0] || husband;
+                if (arabicOnly && arabicOnly.trim().length > 0 && arabicOnly.trim().length < 30) {
+                    document.getElementById('husband_name').value = arabicOnly.trim();
+                }
+            }
+        }
+        
+        // Extract registration number (رقم السجل)
+        // Handle both Arabic-Indic (٠-٩) and Persian/Arabic-Indic (۰-۹) digits
+        let regMatch = text.match(/رقم\s*السجل\s*[:：]?\s*([\d٠-٩۰-۹\s]{2,10})/i) ||
+                      text.match(/رقم\s*السجل[:\s]*([\d٠-٩۰-۹\s]{2,10})/i) ||
+                      original.match(/رقم\s*السجل\s*[:：]?\s*([\d٠-٩۰-۹\s]{2,10})/i) ||
+                      text.match(/رقم\s*السجل[:\s]*([\u0660-\u0669\u06F0-\u06F9\d\s]{2,10})/i) ||
+                      original.match(/رقم\s*السجل[:\s]*([\u0660-\u0669\u06F0-\u06F9\d\s]{2,10})/i);
+        
+        if (regMatch) {
+            let regNum = arabicToWestern(regMatch[1].trim());
+            regNum = regNum.replace(/[""\u200E\u200F\s]/g, '').replace(/[^\d]/g, '');
+            console.log('Registration number match found:', regMatch[1], '-> converted:', regNum);
+            if (regNum.length >= 2 && regNum.length <= 8) {
+                document.getElementById('registration_number').value = regNum;
+            }
+        } else {
+            // Fallback 1: look for numbers after "رقم السجل" or "سجل"
+            const afterSijil = text.split(/رقم\s*السجل|سجل/i);
+            if (afterSijil.length > 1) {
+                const afterText = afterSijil[1].substring(0, 30);
+                console.log('Looking for registration number after "رقم السجل":', afterText);
+                // Try to find numbers (including Arabic and Persian digits)
+                const numMatch = afterText.match(/([\d٠-٩۰-۹]{2,8})/);
+                if (numMatch) {
+                    let regNum = arabicToWestern(numMatch[1].trim());
+                    regNum = regNum.replace(/[^\d]/g, '');
+                    console.log('Registration number from fallback 1:', numMatch[1], '-> converted:', regNum);
+                    if (regNum.length >= 2 && regNum.length <= 8) {
+                        document.getElementById('registration_number').value = regNum;
+                    }
+                }
+            }
+            
+            // Fallback 2: look for "رقم السجل:" followed by any characters (more flexible)
+            if (!document.getElementById('registration_number').value) {
+                const sijilPattern = /رقم\s*السجل\s*[:：]\s*([^\s\n]{1,15})/i;
+                const sijilMatch = text.match(sijilPattern) || original.match(sijilPattern);
+                if (sijilMatch) {
+                    let regNum = arabicToWestern(sijilMatch[1].trim());
+                    regNum = regNum.replace(/[^\d]/g, '');
+                    console.log('Registration number from fallback 2:', sijilMatch[1], '-> converted:', regNum);
+                    if (regNum.length >= 2 && regNum.length <= 8) {
+                        document.getElementById('registration_number').value = regNum;
+                    }
+                }
+            }
+            
+            // Fallback 3: look for any 2-8 digit number near "سجل"
+            if (!document.getElementById('registration_number').value) {
+                const sijilIndex = text.indexOf('سجل');
+                const sijilIndexOrig = sijilIndex === -1 ? original.indexOf('سجل') : sijilIndex;
+                if (sijilIndexOrig !== -1) {
+                    const context = sijilIndex !== -1 
+                        ? text.substring(Math.max(0, sijilIndex - 10), sijilIndex + 30)
+                        : original.substring(Math.max(0, sijilIndexOrig - 10), sijilIndexOrig + 30);
+                    const numMatch = context.match(/([\d٠-٩۰-۹]{2,8})/);
+                    if (numMatch) {
+                        let regNum = arabicToWestern(numMatch[1].trim());
+                        regNum = regNum.replace(/[^\d]/g, '');
+                        console.log('Registration number from fallback 3:', numMatch[1], '-> converted:', regNum);
+                        if (regNum.length >= 2 && regNum.length <= 8) {
+                            document.getElementById('registration_number').value = regNum;
+                        }
+                    }
+                }
+            }
+        }
+        
+        // Extract neighborhood (المحلة أو القرية)
+        let neighborhoodMatch = text.match(/المحلة\s*أو\s*القرية\s*[:：]\s*([^\n\r]+?)(?:\n|$|المحافظة|تاريخ)/i) ||
+                               text.match(/المحلة\s*أو\s*القرية[:\s]*([^\n\r]+?)(?=\n|$|المحافظة|تاريخ)/i) ||
+                               original.match(/المحلة\s*أو\s*القرية\s*[:：]\s*([^\n\r]+?)(?:\n|$|المحافظة|تاريخ)/i);
+        if (neighborhoodMatch) {
+            let neighborhood = neighborhoodMatch[1].trim();
+            neighborhood = neighborhood.replace(/^[A-Z]\s*/, '');
+            neighborhood = neighborhood.replace(/[\u200E\u200F]/g, '').trim();
+            neighborhood = neighborhood.replace(/\s+\d+$/, '').trim();
+            const arabicWords = neighborhood.match(/[\u0600-\u06FF]+/g);
+            if (arabicWords && arabicWords.length > 0) {
+                document.getElementById('neighborhood').value = arabicWords.join(' ').trim();
+            } else {
+                const arabicOnly = neighborhood.match(/[\u0600-\u06FF\s]+/)?.[0] || neighborhood;
+                if (arabicOnly && arabicOnly.trim().length > 0 && arabicOnly.trim().length < 50) {
+                    document.getElementById('neighborhood').value = arabicOnly.trim();
+                }
+            }
+        }
+        
+        // Extract governorate (المحافظة)
+        let governorateMatch = text.match(/المحافظة\s*[:：]\s*([^\n\r]+?)(?:\n|$|القضاء)/i) ||
+                              text.match(/المحافظة[:\s]*([^\n\r]+?)(?=\n|$|القضاء)/i) ||
+                              original.match(/المحافظة\s*[:：]\s*([^\n\r]+?)(?:\n|$|القضاء)/i);
+        if (governorateMatch) {
+            let governorate = governorateMatch[1].trim();
+            governorate = governorate.replace(/^[A-Z]\s*/, '').replace(/\s+\d+$/, '').trim();
+            const arabicWords = governorate.match(/[\u0600-\u06FF]+/g);
+            if (arabicWords && arabicWords.length > 0) {
+                document.getElementById('governorate').value = arabicWords.join(' ').trim();
+            } else {
+                const arabicOnly = governorate.match(/[\u0600-\u06FF\s]+/)?.[0] || governorate;
+                if (arabicOnly && arabicOnly.trim().length > 0 && arabicOnly.trim().length < 30) {
+                    document.getElementById('governorate').value = arabicOnly.trim();
+                }
+            }
+        }
+        
+        // Extract district (القضاء)
+        let districtMatch = text.match(/القضاء\s*[:：]\s*([^\n\r]+?)(?:\n|$|تاريخ|فئة)/i) ||
+                           text.match(/القضاء[:\s]*([^\n\r]+?)(?=\n|$|تاريخ|فئة)/i) ||
+                           original.match(/القضاء\s*[:：]\s*([^\n\r]+?)(?:\n|$|تاريخ|فئة)/i);
+        if (districtMatch) {
+            let district = districtMatch[1].trim();
+            district = district.replace(/\s+\d+.*$/, '').replace(/[^\u0600-\u06FF\s]/g, '').trim();
+            const arabicWords = district.match(/[\u0600-\u06FF]+/g);
+            if (arabicWords && arabicWords.length > 0) {
+                document.getElementById('district').value = arabicWords.join(' ').trim();
+            } else if (district.length > 0 && district.length < 30) {
+                document.getElementById('district').value = district;
+            }
+        } else {
+            const governorate = document.getElementById('governorate').value;
+            if (governorate && governorate.includes('بيروت')) {
+                document.getElementById('district').value = 'بيروت';
+            }
+        }
+        
+        // Extract date of issue (تاريخ الإصدار)
+        let issueMatch = text.match(/تاريخ\s*الإصدار\s*[:：]?\s*([\d٠-٩\/\-]{6,15})/i) ||
+                        text.match(/تاريخ\s*الإصدار[:\s]*([\d٠-٩\/\-]{6,15})/i) ||
+                        original.match(/تاريخ\s*الإصدار\s*[:：]?\s*([\d٠-٩\/\-]{6,15})/i);
+        if (issueMatch) {
+            let issueDate = arabicToWestern(issueMatch[1].trim());
+            issueDate = issueDate.replace(/[^\d٠-٩\/\-]/g, '');
+            issueDate = arabicToWestern(issueDate);
+            if (issueDate.length >= 6) {
+                document.getElementById('date_of_issue').value = issueDate;
+            }
+        }
+        
+        // Extract blood type (فئة الدم)
+        // Handle both formats: A+ and +A
+        let bloodMatch = text.match(/فئة\s*الدم\s*[:：]?\s*([\+\-]?[ABO][\+\-]?)/i) ||
+                         text.match(/فئة\s*الدم[:\s]*([\+\-]?[ABO][\+\-]?)/i) ||
+                         original.match(/فئة\s*الدم\s*[:：]?\s*([\+\-]?[ABO][\+\-]?)/i) ||
+                         text.match(/فئة\s*الدم[:\s]*([ABO][\+\-])(?=\s|$|\n)/i) ||
+                         original.match(/فئة\s*الدم[:\s]*([ABO][\+\-])(?=\s|$|\n)/i) ||
+                         text.match(/([ABO][\+\-])(?=\s|$|\n)/i) ||
+                         original.match(/([ABO][\+\-])(?=\s|$|\n)/i) ||
+                         text.match(/([\+\-][ABO])(?=\s|$|\n)/i) ||
+                         original.match(/([\+\-][ABO])(?=\s|$|\n)/i);
+        if (bloodMatch) {
+            let bloodType = bloodMatch[1].trim().toUpperCase();
+            // Normalize format: convert +A to A+, -A to A-
+            if (bloodType.match(/^[\+\-][ABO]$/)) {
+                // Format is +A or -A, convert to A+ or A-
+                const sign = bloodType.charAt(0);
+                const letter = bloodType.charAt(1);
+                bloodType = letter + sign;
+            }
+            bloodType = bloodType.replace(/[^\+\-ABO]/g, '');
+            if (bloodType.match(/^[ABO][\+\-]?$/) || bloodType.match(/^[\+\-][ABO]$/)) {
+                // Final normalization
+                if (bloodType.match(/^[\+\-][ABO]$/)) {
+                    const sign = bloodType.charAt(0);
+                    const letter = bloodType.charAt(1);
+                    bloodType = letter + sign;
+                }
+                document.getElementById('blood_type').value = bloodType;
+            }
+        }
+    }
+
+    // Setup both dropzones
+    setupDropzone(frontDropzone, frontInput, frontPreview, frontImage, frontPlaceholder, frontLoading, 'front');
+    setupDropzone(backDropzone, backInput, backPreview, backImage, backPlaceholder, backLoading, 'back');
+
+    // Clear all button
+    const clearBtn = document.getElementById('clear-all');
+    if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+            // Clear images
+            frontPreview.classList.add('hidden');
+            frontPlaceholder.classList.remove('hidden');
+            frontInput.value = '';
+            
+            backPreview.classList.add('hidden');
+            backPlaceholder.classList.remove('hidden');
+            backInput.value = '';
+            
+            // Clear all form fields
+            document.querySelectorAll('#id-data-form input').forEach(input => {
+                input.value = '';
+            });
+            
+            // Hide debug panel
+            const debugPanel = document.getElementById('ocr-debug-panel');
+            if (debugPanel) {
+                debugPanel.classList.add('hidden');
+            }
+        });
+    }
+
+    // Form submission
+    const form = document.getElementById('id-data-form');
+    if (form) {
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const submitButton = form.querySelector('button[type="submit"]');
+            const originalButtonText = submitButton.textContent;
+            submitButton.disabled = true;
+            submitButton.textContent = 'Saving...';
+
+            const formData = new FormData(e.target);
+            
+            // Get front image as base64 if available
+            const frontImage = document.getElementById('front-image');
+            if (frontImage && frontImage.src && frontImage.src.startsWith('data:')) {
+                formData.append('front_image', frontImage.src);
+            }
+            
+            // Convert date fields to proper format
+            const dateOfBirth = formData.get('date_of_birth');
+            if (dateOfBirth) {
+                const date = new Date(dateOfBirth.replace(/\//g, '-'));
+                if (!isNaN(date.getTime())) {
+                    formData.set('date_of_birth', date.toISOString().split('T')[0]);
+                }
+            }
+            
+            const dateOfIssue = formData.get('date_of_issue');
+            if (dateOfIssue) {
+                const date = new Date(dateOfIssue.replace(/\//g, '-'));
+                if (!isNaN(date.getTime())) {
+                    formData.set('date_of_issue', date.toISOString().split('T')[0]);
+                }
+            }
+
+            try {
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                
+                const response = await fetch('/admin/id-reader', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json',
+                    },
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    showToast('ID data saved successfully!', 'success');
+                    
+                    // Clear form after 1 second, then redirect to citizens
+                    setTimeout(() => {
+                        form.reset();
+                        // Clear images
+                        frontPreview.classList.add('hidden');
+                        frontPlaceholder.classList.remove('hidden');
+                        frontInput.value = '';
+                        backPreview.classList.add('hidden');
+                        backPlaceholder.classList.remove('hidden');
+                        backInput.value = '';
+                        
+                        // Hide debug panel
+                        const debugPanel = document.getElementById('ocr-debug-panel');
+                        if (debugPanel) {
+                            debugPanel.classList.add('hidden');
+                        }
+                        
+                        // Redirect to citizens list after 1.5 seconds
+                        setTimeout(() => {
+                            window.location.href = '/admin/users/citizens';
+                        }, 1500);
+                    }, 1000);
+                } else {
+                    showToast(data.message || 'Failed to save data', 'error');
+                }
+            } catch (error) {
+                console.error('Error saving data:', error);
+                showToast('Error saving data. Please try again.', 'error');
+            } finally {
+                submitButton.disabled = false;
+                submitButton.textContent = originalButtonText;
+            }
+        });
+    }
+});
+
+// Toast notification function
+function showToast(message, type = 'info') {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    
+    const icon = type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️';
+    toast.innerHTML = `
+        <span>${icon}</span>
+        <span style="flex: 1;">${message}</span>
+    `;
+
+    container.appendChild(toast);
+
+    // Auto remove after 4 seconds
+    setTimeout(() => {
+        toast.classList.add('hiding');
+        setTimeout(() => {
+            toast.remove();
+        }, 300);
+    }, 4000);
+}
+
+// Function to show billing error modal
+function showBillingErrorModal(errorMessage, details) {
+    const billingUrl = details.billing_url || 'https://console.cloud.google.com/billing/enable';
+    const projectId = details.project_id || 'your-project';
+    
+    const errorDiv = document.createElement('div');
+    errorDiv.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+    errorDiv.innerHTML = `
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-3xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-bold text-yellow-600 dark:text-yellow-400">⚠️ Billing Required</h3>
+                    <button onclick="this.closest('.fixed').remove()" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+                <div class="space-y-4">
+                    <div class="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded p-4">
+                        <pre class="text-sm text-yellow-800 dark:text-yellow-200 whitespace-pre-wrap font-mono">${errorMessage}</pre>
+                    </div>
+                    <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded p-4">
+                        <h4 class="font-semibold mb-2 text-blue-900 dark:text-blue-100">💰 Free Tier Information:</h4>
+                        <ul class="space-y-1 text-sm text-blue-800 dark:text-blue-200">
+                            <li>✅ First 1,000 requests per month are <strong>FREE</strong></li>
+                            <li>💵 After that: $1.50 per 1,000 requests</li>
+                            <li>📊 Project ID: <code class="bg-blue-100 dark:bg-blue-900 px-1 rounded">${projectId}</code></li>
+                        </ul>
+                    </div>
+                    <div class="flex space-x-2">
+                        <a href="${billingUrl}" target="_blank" class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600 text-sm font-semibold">
+                            🔗 Enable Billing Now
+                        </a>
+                        <button onclick="this.closest('.fixed').remove()" class="px-4 py-2 bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 rounded hover:bg-gray-400 dark:hover:bg-gray-500 text-sm">
+                            Close
+                        </button>
+                    </div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400 mt-4">
+                        <p>⏱️ After enabling billing, wait 2-3 minutes for it to activate, then try uploading your image again.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(errorDiv);
+}
+

@@ -1,0 +1,60 @@
+═══════════════════════════════════════════════════════════════
+  EXACTLY WHAT TO EDIT MANUALLY
+═══════════════════════════════════════════════════════════════
+
+FILE TO EDIT:
+  .env
+
+LOCATION:
+  C:\Users\zahra\OneDrive\Desktop\lau\project\dakhiliyati\dakhiliyati\.env
+
+═══════════════════════════════════════════════════════════════
+
+STEP-BY-STEP:
+
+1. Open the .env file:
+   - Go to: C:\Users\zahra\OneDrive\Desktop\lau\project\dakhiliyati\dakhiliyati
+   - Find the file named: .env
+   - Open it with Notepad, VS Code, or any text editor
+   - OR double-click: OPEN_ENV.bat (it will open it for you)
+
+2. Scroll to the VERY BOTTOM of the file
+   - Press Ctrl+End to jump to the end
+
+3. Add this EXACT line (copy and paste it):
+   
+   GOOGLE_APPLICATION_CREDENTIALS=C:\Users\zahra\OneDrive\Desktop\lau\project\dakhiliyati\dakhiliyati\storage/app/google-credentials.json
+
+4. Make sure:
+   - The line is at the very end
+   - There are no extra spaces
+   - The path is exactly as shown above
+
+5. Save the file:
+   - Press Ctrl+S
+   - OR File > Save
+
+6. Close the file
+
+═══════════════════════════════════════════════════════════════
+
+EXAMPLE - Your .env file should look like this at the end:
+
+APP_NAME=Laravel
+APP_ENV=local
+APP_KEY=base64:...
+...
+(other existing lines)
+...
+GOOGLE_APPLICATION_CREDENTIALS=C:\Users\zahra\OneDrive\Desktop\lau\project\dakhiliyati\dakhiliyati\storage/app/google-credentials.json
+
+═══════════════════════════════════════════════════════════════
+
+AFTER EDITING:
+
+1. Run: php artisan config:clear
+2. Run: php artisan google:check
+3. You should see: ✅ GOOGLE_APPLICATION_CREDENTIALS found
+
+═══════════════════════════════════════════════════════════════
+

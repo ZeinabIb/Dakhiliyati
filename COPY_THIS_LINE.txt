@@ -1,0 +1,20 @@
+═══════════════════════════════════════════════════════════════
+  COPY THIS EXACT LINE AND ADD IT TO YOUR .env FILE
+═══════════════════════════════════════════════════════════════
+
+GOOGLE_APPLICATION_CREDENTIALS=C:\Users\zahra\OneDrive\Desktop\lau\project\dakhiliyati\dakhiliyati\storage/app/google-credentials.json
+
+═══════════════════════════════════════════════════════════════
+
+INSTRUCTIONS:
+1. Open: C:\Users\zahra\OneDrive\Desktop\lau\project\dakhiliyati\dakhiliyati\.env
+2. Scroll to the bottom of the file
+3. Add the line above (copy and paste it)
+4. Save the file
+5. Get Google Cloud credentials (see SETUP_GOOGLE_OCR.md)
+6. Place the JSON file in: storage/app/google-credentials.json
+7. Run: php artisan config:clear
+8. Test: php artisan google:check
+
+═══════════════════════════════════════════════════════════════
+

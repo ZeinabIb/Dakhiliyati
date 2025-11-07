@@ -1,0 +1,281 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use Illuminate\Http\Request;
+use Google\Cloud\Vision\V1\Client\ImageAnnotatorClient;
+use Google\Cloud\Vision\V1\Image;
+use Google\Cloud\Vision\V1\AnnotateImageRequest;
+use Google\Cloud\Vision\V1\Feature;
+use Google\Cloud\Vision\V1\Feature\Type;
+use Google\Cloud\Vision\V1\BatchAnnotateImagesRequest;
+
+class OcrController extends AdminController
+{
+    /**
+     * Process image with Google Cloud Vision API OCR
+     */
+    public function processImage(Request $request)
+    {
+        // Ensure we always return JSON
+        $request->headers->set('Accept', 'application/json');
+        
+        try {
+            $request->validate([
+                'image' => 'required|image|max:10240', // 10MB max
+                'side' => 'required|in:front,back'
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Validation failed: ' . $e->getMessage(),
+                'errors' => $e->errors()
+            ], 422);
+        }
+
+        try {
+            // Check if Google Cloud credentials are configured
+            $credentialsPath = config('services.google.credentials_path');
+            $credentialsJson = config('services.google.credentials_json');
+            $envPath = env('GOOGLE_APPLICATION_CREDENTIALS');
+            $envJson = env('GOOGLE_CREDENTIALS_JSON');
+            
+            // Build detailed error message
+            $errorDetails = [];
+            $errorDetails[] = "❌ Google Cloud Vision API is not configured.";
+            $errorDetails[] = "";
+            $errorDetails[] = "📋 Configuration Status:";
+            $errorDetails[] = "   • .env file: " . (file_exists(base_path('.env')) ? "✅ Found" : "❌ Not found");
+            $errorDetails[] = "   • GOOGLE_APPLICATION_CREDENTIALS in .env: " . ($envPath ? "✅ Found" : "❌ NOT SET");
+            $errorDetails[] = "   • GOOGLE_CREDENTIALS_JSON in .env: " . ($envJson ? "✅ Found" : "❌ NOT SET");
+            $errorDetails[] = "   • Config loaded: " . (($credentialsPath || $credentialsJson) ? "✅ Yes" : "❌ No");
+            
+            if ($credentialsPath) {
+                $errorDetails[] = "   • Credentials file path: " . $credentialsPath;
+                $errorDetails[] = "   • File exists: " . (file_exists($credentialsPath) ? "✅ Yes" : "❌ No - File not found!");
+            }
+            
+            $errorDetails[] = "";
+            $errorDetails[] = "🔧 How to Fix:";
+            $errorDetails[] = "";
+            $errorDetails[] = "1. Open your .env file:";
+            $errorDetails[] = "   " . base_path('.env');
+            $errorDetails[] = "";
+            $errorDetails[] = "2. Add this line at the end:";
+            $examplePath = base_path('storage/app/google-credentials.json');
+            $errorDetails[] = "   GOOGLE_APPLICATION_CREDENTIALS=" . $examplePath;
+            $errorDetails[] = "";
+            $errorDetails[] = "3. Get Google Cloud credentials:";
+            $errorDetails[] = "   • Go to: https://console.cloud.google.com/";
+            $errorDetails[] = "   • Enable Cloud Vision API";
+            $errorDetails[] = "   • Create service account";
+            $errorDetails[] = "   • Download JSON key";
+            $errorDetails[] = "   • Save as: " . $examplePath;
+            $errorDetails[] = "";
+            $errorDetails[] = "4. Run: php artisan config:clear";
+            $errorDetails[] = "";
+            $errorDetails[] = "5. Verify: php artisan google:check";
+            $errorDetails[] = "";
+            $errorDetails[] = "📚 Help:";
+            $errorDetails[] = "   • Setup guide: /admin/id-reader/setup";
+            $errorDetails[] = "   • Check config: " . url('/admin/id-reader/check-config');
+            $errorDetails[] = "   • Diagnose: " . url('/admin/id-reader/diagnose');
+            
+            if (!$credentialsPath && !$credentialsJson) {
+                return response()->json([
+                    'success' => false,
+                    'error' => implode("\n", $errorDetails),
+                    'details' => [
+                        'env_file_exists' => file_exists(base_path('.env')),
+                        'env_credentials_path' => $envPath ?: 'NOT SET',
+                        'env_credentials_json' => $envJson ? 'SET' : 'NOT SET',
+                        'config_credentials_path' => $credentialsPath ?: 'NOT SET',
+                        'config_credentials_json' => $credentialsJson ? 'SET' : 'NOT SET',
+                        'credentials_file_exists' => $credentialsPath && file_exists($credentialsPath),
+                        'example_path' => $examplePath,
+                    ]
+                ], 400);
+            }
+
+            // Get the image file
+            $imageFile = $request->file('image');
+            $imageContent = file_get_contents($imageFile->getRealPath());
+
+            // Get credentials
+            $credentials = $this->getCredentials();
+            if (!$credentials) {
+                return response()->json([
+                    'success' => false,
+                    'error' => 'Google Cloud credentials not found. Please configure GOOGLE_APPLICATION_CREDENTIALS or GOOGLE_CREDENTIALS_JSON.'
+                ], 400);
+            }
+
+            // Initialize Google Cloud Vision client
+            $imageAnnotator = new ImageAnnotatorClient([
+                'credentials' => $credentials
+            ]);
+
+            // Create image object
+            $image = new Image();
+            $image->setContent($imageContent);
+
+            // Create feature for text detection
+            $feature = new Feature();
+            $feature->setType(Type::TEXT_DETECTION);
+
+            // Create annotate image request
+            $annotateRequest = new AnnotateImageRequest();
+            $annotateRequest->setImage($image);
+            $annotateRequest->setFeatures([$feature]);
+
+            // Create batch request
+            $batchRequest = new BatchAnnotateImagesRequest();
+            $batchRequest->setRequests([$annotateRequest]);
+
+            // Perform text detection
+            $response = $imageAnnotator->batchAnnotateImages($batchRequest);
+            $responses = $response->getResponses();
+
+            $extractedText = '';
+            if ($responses && count($responses) > 0) {
+                $firstResponse = $responses[0];
+                $textAnnotations = $firstResponse->getTextAnnotations();
+                if ($textAnnotations && count($textAnnotations) > 0) {
+                    // The first annotation contains the entire detected text
+                    $extractedText = $textAnnotations[0]->getDescription();
+                }
+            }
+
+            $imageAnnotator->close();
+
+            return response()->json([
+                'success' => true,
+                'text' => $extractedText,
+                'side' => $request->input('side')
+            ]);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Validation failed: ' . $e->getMessage(),
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Google\ApiCore\ApiException $e) {
+            \Log::error('Google Cloud Vision API Error: ' . $e->getMessage());
+            
+            $errorMessage = 'Google Cloud Vision API Error: ' . $e->getMessage();
+            $errorDetails = [
+                'status' => $e->getStatus(),
+                'code' => $e->getCode(),
+            ];
+            
+            // Check for billing error
+            if ($e->getStatus() === 'PERMISSION_DENIED' || $e->getCode() === 7) {
+                $errorMessageStr = $e->getMessage();
+                $errorDetailsJson = json_decode($errorMessageStr, true);
+                
+                // Try to parse as JSON, if not, check the message string
+                if (is_array($errorDetailsJson) && isset($errorDetailsJson['reason']) && $errorDetailsJson['reason'] === 'BILLING_DISABLED') {
+                    $projectId = $errorDetailsJson['errorInfoMetadata']['consumer'] ?? 'your-project';
+                    $projectId = str_replace('projects/', '', $projectId);
+                    $billingUrl = isset($errorDetailsJson['details'][0]['links'][0]['url']) 
+                        ? $errorDetailsJson['details'][0]['links'][0]['url'] 
+                        : "https://console.cloud.google.com/billing/enable?project=" . $projectId;
+                    
+                    $errorMessage = "⚠️ Billing Not Enabled\n\n";
+                    $errorMessage .= "Google Cloud Vision API requires billing to be enabled on your project, even for the free tier.\n\n";
+                    $errorMessage .= "📋 How to Enable Billing:\n\n";
+                    $errorMessage .= "1. Click the button below or go to: " . $billingUrl . "\n";
+                    $errorMessage .= "2. Select your payment method\n";
+                    $errorMessage .= "3. Enable billing for project: " . $projectId . "\n\n";
+                    $errorMessage .= "💰 Free Tier:\n";
+                    $errorMessage .= "   • First 1,000 requests per month are FREE\n";
+                    $errorMessage .= "   • After that: \$1.50 per 1,000 requests\n\n";
+                    $errorMessage .= "⏱️ After enabling billing, wait 2-3 minutes for it to activate, then try again.\n";
+                    
+                    $errorDetails['billing_required'] = true;
+                    $errorDetails['billing_url'] = $billingUrl;
+                    $errorDetails['project_id'] = $projectId;
+                } elseif (strpos($errorMessageStr, 'BILLING_DISABLED') !== false || strpos($errorMessageStr, 'billing') !== false) {
+                    // Fallback: check if message contains billing keywords
+                    preg_match('/projects\/(\d+)/', $errorMessageStr, $matches);
+                    $projectId = $matches[1] ?? '453618879053';
+                    $billingUrl = "https://console.cloud.google.com/billing/enable?project=" . $projectId;
+                    
+                    $errorMessage = "⚠️ Billing Not Enabled\n\n";
+                    $errorMessage .= "Google Cloud Vision API requires billing to be enabled on your project, even for the free tier.\n\n";
+                    $errorMessage .= "📋 How to Enable Billing:\n\n";
+                    $errorMessage .= "1. Click the button below or go to: " . $billingUrl . "\n";
+                    $errorMessage .= "2. Select your payment method\n";
+                    $errorMessage .= "3. Enable billing for project: " . $projectId . "\n\n";
+                    $errorMessage .= "💰 Free Tier:\n";
+                    $errorMessage .= "   • First 1,000 requests per month are FREE\n";
+                    $errorMessage .= "   • After that: \$1.50 per 1,000 requests\n\n";
+                    $errorMessage .= "⏱️ After enabling billing, wait 2-3 minutes for it to activate, then try again.\n";
+                    
+                    $errorDetails['billing_required'] = true;
+                    $errorDetails['billing_url'] = $billingUrl;
+                    $errorDetails['project_id'] = $projectId;
+                }
+            }
+            
+            return response()->json([
+                'success' => false,
+                'error' => $errorMessage,
+                'error_type' => 'Google API Error',
+                'details' => $errorDetails
+            ], 500);
+        } catch (\Exception $e) {
+            \Log::error('OCR Error: ' . $e->getMessage());
+            \Log::error('OCR Error Trace: ' . $e->getTraceAsString());
+            
+            $errorMessage = 'OCR processing failed: ' . $e->getMessage();
+            
+            // Provide more helpful error messages for common issues
+            if (strpos($e->getMessage(), 'credentials') !== false || strpos($e->getMessage(), 'authentication') !== false) {
+                $errorMessage = 'Authentication failed. Please check your Google Cloud credentials file is valid and the service account has Vision API access.';
+            } elseif (strpos($e->getMessage(), 'Permission') !== false || strpos($e->getMessage(), 'permission') !== false) {
+                $errorMessage = 'Permission denied. Please ensure the service account has "Cloud Vision API User" or "Editor" role.';
+            } elseif (strpos($e->getMessage(), 'not found') !== false || strpos($e->getMessage(), 'file') !== false) {
+                $errorMessage = 'Credentials file not found. Please verify the path in your .env file is correct.';
+            }
+            
+            return response()->json([
+                'success' => false,
+                'error' => $errorMessage,
+                'error_type' => get_class($e),
+                'original_error' => $e->getMessage(),
+                'file' => basename($e->getFile()),
+                'line' => $e->getLine()
+            ], 500);
+        }
+    }
+
+    /**
+     * Get Google Cloud credentials
+     */
+    private function getCredentials()
+    {
+        // Option 1: Credentials file path
+        if ($credentialsPath = config('services.google.credentials_path')) {
+            if (file_exists($credentialsPath)) {
+                return json_decode(file_get_contents($credentialsPath), true);
+            }
+        }
+
+        // Option 2: Credentials JSON string
+        if ($credentialsJson = config('services.google.credentials_json')) {
+            return json_decode($credentialsJson, true);
+        }
+
+        // Option 3: Environment variable path
+        if ($envPath = env('GOOGLE_APPLICATION_CREDENTIALS')) {
+            if (file_exists($envPath)) {
+                return json_decode(file_get_contents($envPath), true);
+            }
+        }
+
+        return null;
+    }
+}
+
