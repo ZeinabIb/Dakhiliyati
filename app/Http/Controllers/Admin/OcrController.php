@@ -231,8 +231,26 @@ class OcrController extends AdminController
             
             $errorMessage = 'OCR processing failed: ' . $e->getMessage();
             
-            // Provide more helpful error messages for common issues
-            if (strpos($e->getMessage(), 'credentials') !== false || strpos($e->getMessage(), 'authentication') !== false) {
+            // Check for network/connectivity errors
+            if (strpos($e->getMessage(), 'cURL error') !== false || 
+                strpos($e->getMessage(), 'Could not resolve host') !== false ||
+                strpos($e->getMessage(), 'Connection timed out') !== false ||
+                strpos($e->getMessage(), 'Failed to connect') !== false) {
+                $errorMessage = "🌐 Network Connection Error\n\n";
+                $errorMessage .= "Cannot connect to Google Cloud Vision API servers.\n\n";
+                $errorMessage .= "Possible causes:\n";
+                $errorMessage .= "1. ❌ No internet connection\n";
+                $errorMessage .= "2. 🔒 Firewall or proxy blocking the connection\n";
+                $errorMessage .= "3. 🌍 DNS resolution issues\n";
+                $errorMessage .= "4. 🚫 Corporate network restrictions\n\n";
+                $errorMessage .= "How to fix:\n";
+                $errorMessage .= "• Check your internet connection\n";
+                $errorMessage .= "• Try accessing https://vision.googleapis.com in your browser\n";
+                $errorMessage .= "• If behind a firewall/proxy, configure it to allow access to *.googleapis.com\n";
+                $errorMessage .= "• Check your DNS settings or try using a different DNS (e.g., 8.8.8.8)\n";
+                $errorMessage .= "• If on a corporate network, contact your IT administrator\n\n";
+                $errorMessage .= "Error details: " . $e->getMessage();
+            } elseif (strpos($e->getMessage(), 'credentials') !== false || strpos($e->getMessage(), 'authentication') !== false) {
                 $errorMessage = 'Authentication failed. Please check your Google Cloud credentials file is valid and the service account has Vision API access.';
             } elseif (strpos($e->getMessage(), 'Permission') !== false || strpos($e->getMessage(), 'permission') !== false) {
                 $errorMessage = 'Permission denied. Please ensure the service account has "Cloud Vision API User" or "Editor" role.';
@@ -246,7 +264,8 @@ class OcrController extends AdminController
                 'error_type' => get_class($e),
                 'original_error' => $e->getMessage(),
                 'file' => basename($e->getFile()),
-                'line' => $e->getLine()
+                'line' => $e->getLine(),
+                'is_network_error' => (strpos($e->getMessage(), 'cURL error') !== false || strpos($e->getMessage(), 'Could not resolve host') !== false)
             ], 500);
         }
     }

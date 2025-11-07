@@ -70,12 +70,17 @@ class IdReaderController extends AdminController
         }
 
         // Create user with ID data
+        \Log::info('Creating user with data:', $validated);
         $user = User::create($validated);
+        \Log::info('User created with ID: ' . $user->id);
 
         // Assign citizen role by default
         $citizenRole = Role::where('slug', 'citizen')->first();
         if ($citizenRole) {
             $user->roles()->attach($citizenRole->id);
+            \Log::info('Citizen role attached to user ' . $user->id);
+        } else {
+            \Log::warning('Citizen role not found!');
         }
 
         return response()->json([
@@ -153,15 +158,22 @@ class IdReaderController extends AdminController
                         $x2 = max(array_column($verticesArray, 'x'));
                         $y2 = max(array_column($verticesArray, 'y'));
 
+                        // Check if GD extension is available
+                        if (!function_exists('imagecreatefromstring')) {
+                            \Log::warning('GD extension not available. Cannot extract face image.');
+                            return null;
+                        }
+
                         // Load original image
-                        $originalImage = imagecreatefromstring($imageData);
+                        $originalImage = \imagecreatefromstring($imageData);
                         if (!$originalImage) {
+                            \Log::warning('Failed to create image from string');
                             return null;
                         }
 
                         // Get image dimensions
-                        $width = imagesx($originalImage);
-                        $height = imagesy($originalImage);
+                        $width = \imagesx($originalImage);
+                        $height = \imagesy($originalImage);
 
                         // Calculate crop coordinates (add padding)
                         $padding = 20;
@@ -171,7 +183,7 @@ class IdReaderController extends AdminController
                         $cropHeight = min($height - $cropY, $y2 - $y1 + ($padding * 2));
 
                         // Create cropped image
-                        $croppedImage = imagecrop($originalImage, [
+                        $croppedImage = \imagecrop($originalImage, [
                             'x' => $cropX,
                             'y' => $cropY,
                             'width' => $cropWidth,
@@ -188,16 +200,16 @@ class IdReaderController extends AdminController
                                 mkdir(dirname($path), 0755, true);
                             }
 
-                            imagejpeg($croppedImage, $path, 90);
-                            imagedestroy($croppedImage);
-                            imagedestroy($originalImage);
+                            \imagejpeg($croppedImage, $path, 90);
+                            \imagedestroy($croppedImage);
+                            \imagedestroy($originalImage);
 
                             $imageAnnotator->close();
 
                             return $filename;
                         }
 
-                        imagedestroy($originalImage);
+                        \imagedestroy($originalImage);
                     }
                 }
             }

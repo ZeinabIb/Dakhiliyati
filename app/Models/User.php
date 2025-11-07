@@ -20,7 +20,25 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'username',
         'password',
+        'image',
+        // ID Card fields
+        'surname',
+        'father_name',
+        'mother_name',
+        'place_of_birth',
+        'date_of_birth',
+        'id_number',
+        'gender',
+        'marital_status',
+        'husband_name',
+        'registration_number',
+        'neighborhood',
+        'governorate',
+        'district',
+        'date_of_issue',
+        'blood_type',
     ];
 
     /**
@@ -43,6 +61,35 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'date_of_birth' => 'date',
+            'date_of_issue' => 'date',
         ];
+    }
+
+    /**
+     * The roles that belong to the user.
+     */
+    public function roles()
+    {
+        return $this->belongsToMany(Role::class, 'user_roles');
+    }
+
+    /**
+     * Check if user has a specific role.
+     */
+    public function hasRole($role)
+    {
+        if (is_string($role)) {
+            return $this->roles->contains('slug', $role);
+        }
+        return $this->roles->contains('id', $role->id);
+    }
+
+    /**
+     * Check if user has any of the given roles.
+     */
+    public function hasAnyRole(array $roles)
+    {
+        return $this->roles->whereIn('slug', $roles)->isNotEmpty();
     }
 }

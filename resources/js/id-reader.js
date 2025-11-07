@@ -169,6 +169,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
                 
+                // Check if this is a network error
+                if (data.is_network_error || errorMessage.includes('Network Connection Error') || errorMessage.includes('Could not resolve host')) {
+                    // Show network error modal
+                    showNetworkErrorModal(errorMessage);
+                    return;
+                }
+                
                 // If there are details, format them nicely
                 if (data.details) {
                     console.error('Configuration Details:', data.details);
@@ -762,6 +769,11 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
                 
+                if (!csrfToken) {
+                    throw new Error('CSRF token not found. Please refresh the page.');
+                }
+                
+                console.log('Submitting form data...');
                 const response = await fetch('/admin/id-reader', {
                     method: 'POST',
                     headers: {
@@ -771,9 +783,20 @@ document.addEventListener('DOMContentLoaded', () => {
                     body: formData
                 });
 
+                // Check if response is JSON
+                const contentType = response.headers.get('content-type');
+                if (!contentType || !contentType.includes('application/json')) {
+                    const text = await response.text();
+                    console.error('Non-JSON response:', text.substring(0, 500));
+                    showToast('Server error. Please check the console for details.', 'error');
+                    return;
+                }
+
                 const data = await response.json();
+                console.log('Response data:', data);
 
                 if (response.ok && data.success) {
+                    console.log('Save successful! User ID:', data.user_id);
                     showToast('ID data saved successfully!', 'success');
                     
                     // Clear form after 1 second, then redirect to citizens
@@ -787,6 +810,10 @@ document.addEventListener('DOMContentLoaded', () => {
                         backPlaceholder.classList.remove('hidden');
                         backInput.value = '';
                         
+                        // Clear file references
+                        frontImageFile = null;
+                        backImageFile = null;
+                        
                         // Hide debug panel
                         const debugPanel = document.getElementById('ocr-debug-panel');
                         if (debugPanel) {
@@ -799,11 +826,12 @@ document.addEventListener('DOMContentLoaded', () => {
                         }, 1500);
                     }, 1000);
                 } else {
+                    console.error('Save failed:', data);
                     showToast(data.message || 'Failed to save data', 'error');
                 }
             } catch (error) {
                 console.error('Error saving data:', error);
-                showToast('Error saving data. Please try again.', 'error');
+                showToast('Error saving data: ' + (error.message || 'Please try again.'), 'error');
             } finally {
                 submitButton.disabled = false;
                 submitButton.textContent = originalButtonText;
@@ -877,6 +905,59 @@ function showBillingErrorModal(errorMessage, details) {
                     </div>
                     <div class="text-xs text-gray-500 dark:text-gray-400 mt-4">
                         <p>⏱️ After enabling billing, wait 2-3 minutes for it to activate, then try uploading your image again.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(errorDiv);
+}
+
+// Function to show network error modal
+function showNetworkErrorModal(errorMessage) {
+    const errorDiv = document.createElement('div');
+    errorDiv.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+    errorDiv.innerHTML = `
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-3xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-bold text-red-600 dark:text-red-400">🌐 Network Connection Error</h3>
+                    <button onclick="this.closest('.fixed').remove()" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+                <div class="space-y-4">
+                    <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded p-4">
+                        <pre class="text-sm text-red-800 dark:text-red-200 whitespace-pre-wrap font-mono">${errorMessage}</pre>
+                    </div>
+                    <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded p-4">
+                        <h4 class="font-semibold mb-2 text-blue-900 dark:text-blue-100">🔧 Troubleshooting Steps:</h4>
+                        <ol class="space-y-2 text-sm text-blue-800 dark:text-blue-200 list-decimal list-inside">
+                            <li>Check your internet connection - try opening a website in your browser</li>
+                            <li>Test Google Cloud API access - try visiting <a href="https://vision.googleapis.com" target="_blank" class="underline">https://vision.googleapis.com</a> in your browser</li>
+                            <li>If behind a firewall/proxy, ensure <code class="bg-blue-100 dark:bg-blue-900 px-1 rounded">*.googleapis.com</code> is allowed</li>
+                            <li>Check DNS settings - try using Google DNS (8.8.8.8) or Cloudflare DNS (1.1.1.1)</li>
+                            <li>If on a corporate network, contact your IT administrator to allow access to Google Cloud APIs</li>
+                            <li>Try disabling VPN if you're using one</li>
+                        </ol>
+                    </div>
+                    <div class="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded p-4">
+                        <h4 class="font-semibold mb-2 text-yellow-900 dark:text-yellow-100">💡 Quick Test:</h4>
+                        <p class="text-sm text-yellow-800 dark:text-yellow-200">
+                            Open your browser and try to access: 
+                            <a href="https://vision.googleapis.com" target="_blank" class="underline font-mono">https://vision.googleapis.com</a>
+                            <br>If this doesn't load, you have a network connectivity issue.
+                        </p>
+                    </div>
+                    <div class="flex space-x-2">
+                        <a href="https://vision.googleapis.com" target="_blank" class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 text-sm font-semibold">
+                            🔗 Test API Connection
+                        </a>
+                        <button onclick="this.closest('.fixed').remove()" class="px-4 py-2 bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 rounded hover:bg-gray-400 dark:hover:bg-gray-500 text-sm">
+                            Close
+                        </button>
                     </div>
                 </div>
             </div>
