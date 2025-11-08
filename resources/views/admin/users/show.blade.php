@@ -1,26 +1,21 @@
 @extends('admin.layout')
 
-@section('title', 'View Citizen')
+@section('title', 'Citizen Details')
+@section('subtitle', 'View and edit citizen information')
 
 @section('content')
-<div class="px-4 py-6 sm:px-0">
-    <div class="mb-6">
-        <div class="flex items-center justify-between">
-            <div>
-                <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-2">Citizen Details</h1>
-                <a href="{{ route('admin.users.citizens') }}" class="text-blue-600 hover:text-blue-800 dark:text-blue-400">
-                    ← Back to Citizens
-                </a>
-            </div>
-            @if(request('edit'))
-                <span class="px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-sm">Edit Mode</span>
-            @endif
-        </div>
-    </div>
+<div style="margin-bottom: 1.5rem;">
+    <a href="{{ route('admin.users.citizens') }}" class="btn btn-secondary" style="margin-bottom: 1rem;">
+        ← Back to Citizens
+    </a>
+    @if(request('edit'))
+        <span style="display: inline-block; padding: 0.5rem 1rem; background: #fef3c7; color: #92400e; border-radius: 8px; font-size: 0.875rem; font-weight: 500; margin-left: 1rem;">Edit Mode</span>
+    @endif
+</div>
 
     @if(request('edit'))
         <!-- Edit Form -->
-        <form action="{{ route('admin.users.citizens.update', $user) }}" method="POST" class="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+        <form action="{{ route('admin.users.citizens.update', $user) }}" method="POST" class="card">
             @csrf
             @method('PUT')
             
@@ -30,8 +25,8 @@
                     <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-4">Front Side Information</h3>
                     
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Name (الاسم)</label>
-                        <input type="text" name="name" value="{{ old('name', $user->name) }}" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                        <label>Name (الاسم)</label>
+                        <input type="text" name="name" value="{{ old('name', $user->name) }}">
                     </div>
                     
                     <div>
@@ -116,18 +111,18 @@
                 </div>
             </div>
 
-            <div class="mt-6 flex justify-end space-x-3">
-                <a href="{{ route('admin.users.citizens.show', $user) }}" class="px-4 py-2 bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-400 dark:hover:bg-gray-500">
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #e2e8f0;">
+                <a href="{{ route('admin.users.citizens.show', $user) }}" class="btn btn-secondary">
                     Cancel
                 </a>
-                <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                <button type="submit" class="btn btn-primary">
                     Save Changes
                 </button>
             </div>
         </form>
     @else
         <!-- View Mode -->
-        <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+        <div class="card">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <!-- Front Side Info -->
                 <div>
@@ -220,11 +215,11 @@
                 </div>
             @endif
 
-            <div class="mt-6 flex justify-end space-x-3">
-                <a href="{{ route('admin.users.citizens') }}" class="px-4 py-2 bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-400 dark:hover:bg-gray-500">
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #e2e8f0;">
+                <a href="{{ route('admin.users.citizens') }}" class="btn btn-secondary">
                     Back
                 </a>
-                <a href="{{ route('admin.users.citizens.show', $user) }}?edit=1" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                <a href="{{ route('admin.users.citizens.show', $user) }}?edit=1" class="btn btn-primary">
                     Edit
                 </a>
             </div>

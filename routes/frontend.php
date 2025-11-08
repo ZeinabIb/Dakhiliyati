@@ -13,5 +13,23 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::get('/', [App\Http\Controllers\Frontend\HomeController::class, 'index'])->name('frontend.home');
+Route::get('/', [App\Http\Controllers\Frontend\DashboardController::class, 'index'])->name('frontend.dashboard');
+Route::get('/home', [App\Http\Controllers\Frontend\HomeController::class, 'index'])->name('frontend.home');
 
+// Profile
+Route::get('/profile', [App\Http\Controllers\Frontend\ProfileController::class, 'index'])->name('frontend.profile');
+Route::put('/profile', [App\Http\Controllers\Frontend\ProfileController::class, 'update'])->name('frontend.profile.update');
+
+// Documents
+Route::get('/documents/request', [App\Http\Controllers\Frontend\DocumentController::class, 'request'])->name('frontend.documents.request');
+Route::post('/documents/request', [App\Http\Controllers\Frontend\DocumentController::class, 'store'])->name('frontend.documents.store');
+Route::get('/documents/history', [App\Http\Controllers\Frontend\DocumentController::class, 'history'])->name('frontend.documents.history');
+
+// Appointments
+Route::get('/appointments', [App\Http\Controllers\Frontend\AppointmentController::class, 'index'])->name('frontend.appointments.index');
+Route::get('/appointments/create', [App\Http\Controllers\Frontend\AppointmentController::class, 'create'])->name('frontend.appointments.create');
+Route::post('/appointments', [App\Http\Controllers\Frontend\AppointmentController::class, 'store'])->name('frontend.appointments.store');
+
+// Digital Card
+Route::get('/digital-card/request', [App\Http\Controllers\Frontend\DigitalCardController::class, 'request'])->name('frontend.digital-card.request');
+Route::post('/digital-card/request', [App\Http\Controllers\Frontend\DigitalCardController::class, 'store'])->name('frontend.digital-card.store');

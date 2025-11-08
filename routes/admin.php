@@ -28,3 +28,13 @@ Route::get('/users/citizens/{user}', [App\Http\Controllers\Admin\UserController:
 Route::put('/users/citizens/{user}', [App\Http\Controllers\Admin\UserController::class, 'update'])->name('admin.users.citizens.update');
 Route::delete('/users/citizens/{user}', [App\Http\Controllers\Admin\UserController::class, 'destroy'])->name('admin.users.citizens.destroy');
 
+// Documents
+Route::get('/documents', [App\Http\Controllers\Admin\DocumentTrackingController::class, 'index'])->name('admin.documents.index');
+Route::get('/documents/{id}', [App\Http\Controllers\Admin\DocumentTrackingController::class, 'show'])->name('admin.documents.show');
+Route::put('/documents/{id}/status', [App\Http\Controllers\Admin\DocumentTrackingController::class, 'updateStatus'])->name('admin.documents.update-status');
+
+// Feedback
+Route::get('/feedback', [App\Http\Controllers\Admin\FeedbackController::class, 'index'])->name('admin.feedback.index');
+Route::get('/feedback/{id}', [App\Http\Controllers\Admin\FeedbackController::class, 'show'])->name('admin.feedback.show');
+Route::post('/feedback', [App\Http\Controllers\Admin\FeedbackController::class, 'store'])->name('admin.feedback.store');
+

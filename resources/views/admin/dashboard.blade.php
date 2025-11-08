@@ -1,43 +1,82 @@
 @extends('admin.layout')
 
 @section('title', 'Dashboard')
+@section('subtitle', 'Overview and quick actions')
 
 @section('content')
-<div class="px-4 py-6 sm:px-0">
-    <div class="mb-6">
-        <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-4">Admin Dashboard</h1>
-        <p class="text-gray-600 dark:text-gray-400">Welcome to the admin panel. This is where you can manage your application.</p>
-    </div>
-    
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <a href="{{ route('admin.id-reader') }}" class="bg-white dark:bg-gray-800 rounded-lg shadow p-6 hover:shadow-lg transition-shadow">
-            <div class="flex items-center space-x-4">
-                <div class="flex-shrink-0">
-                    <svg class="h-12 w-12 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
-                    </svg>
-                </div>
-                <div>
-                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">ID Reader</h3>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Extract data from Lebanese ID cards</p>
-                </div>
-            </div>
-        </a>
+<div class="stats-grid">
+    <a href="{{ route('admin.id-reader') }}" class="stat-card purple" style="text-decoration: none; color: inherit;">
+        <div class="stat-icon purple">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width: 24px; height: 24px;">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"></path>
+            </svg>
+        </div>
+        <div class="stat-value">ID Reader</div>
+        <div class="stat-label">Extract data from Lebanese ID cards</div>
+    </a>
 
-        <a href="{{ route('admin.users.citizens') }}" class="bg-white dark:bg-gray-800 rounded-lg shadow p-6 hover:shadow-lg transition-shadow">
-            <div class="flex items-center space-x-4">
-                <div class="flex-shrink-0">
-                    <svg class="h-12 w-12 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                    </svg>
-                </div>
-                <div>
-                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Citizens</h3>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">{{ $citizensCount }} registered citizens</p>
-                </div>
-            </div>
+    <a href="{{ route('admin.users.citizens') }}" class="stat-card green" style="text-decoration: none; color: inherit;">
+        <div class="stat-icon green">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width: 24px; height: 24px;">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+            </svg>
+        </div>
+        <div class="stat-value">{{ $citizensCount }}</div>
+        <div class="stat-label">Registered Citizens</div>
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-title">Quick Actions</div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+        <a href="{{ route('admin.id-reader') }}" class="btn btn-primary">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width: 18px; height: 18px;">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+            </svg>
+            New ID Scan
+        </a>
+        <a href="{{ route('admin.users.citizens') }}" class="btn btn-secondary">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width: 18px; height: 18px;">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+            </svg>
+            View All Citizens
+        </a>
+        <a href="{{ route('admin.documents.index') }}" class="btn btn-secondary">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width: 18px; height: 18px;">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414A1 1 0 0119 7.414V19a2 2 0 01-2 2z"></path>
+            </svg>
+            Document Requests
+        </a>
+        <a href="{{ route('admin.feedback.index') }}" class="btn btn-secondary">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width: 18px; height: 18px;">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"></path>
+            </svg>
+            Feedback & Comments
         </a>
     </div>
 </div>
-@endsection
 
+<!-- Document Tracking Section -->
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <div class="card-title" style="margin: 0;">Document Requests Tracking</div>
+        <a href="{{ route('admin.documents.index') }}" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.875rem;">View All</a>
+    </div>
+    <div style="color: #64748b; text-align: center; padding: 2rem;">
+        <p>No document requests yet</p>
+        <p style="font-size: 0.875rem; margin-top: 0.5rem;">Document requests from citizens will appear here</p>
+    </div>
+</div>
+
+<!-- Feedback Section -->
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <div class="card-title" style="margin: 0;">Recent Feedback & Comments</div>
+        <a href="{{ route('admin.feedback.index') }}" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.875rem;">View All</a>
+    </div>
+    <div style="color: #64748b; text-align: center; padding: 2rem;">
+        <p>No feedback yet</p>
+        <p style="font-size: 0.875rem; margin-top: 0.5rem;">User feedback and comments will appear here</p>
+    </div>
+</div>
+@endsection
