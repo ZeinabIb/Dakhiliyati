@@ -438,7 +438,6 @@
             background: #ede9fe;
         }
     </style>
-    @stack('scripts')
 </head>
 <body>
     <!-- Toast Container -->
@@ -512,5 +511,6 @@
             @yield('content')
         </div>
     </div>
+    @stack('scripts')
 </body>
 </html>

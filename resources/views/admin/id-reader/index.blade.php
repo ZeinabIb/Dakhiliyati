@@ -171,7 +171,8 @@
     }
 </style>
 
-@push('scripts')
-<script src="{{ asset('js/id-reader.js') }}"></script>
-@endpush
 @endsection
+
+@push('scripts')
+<script src="{{ asset('js/id-reader.js') }}" defer></script>
+@endpush

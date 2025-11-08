@@ -31,12 +31,14 @@ async function checkConfigStatus() {
     }
 }
 
-// Wait for DOM to be ready
-document.addEventListener('DOMContentLoaded', () => {
+// Function to initialize when DOM is ready
+function initializeIdReader() {
+    console.log('Initializing ID Reader...');
     // Check configuration status
     checkConfigStatus();
     // Setup drag and drop for front ID
     const frontDropzone = document.getElementById('front-dropzone');
+    console.log('Front dropzone found:', !!frontDropzone);
     const frontInput = document.getElementById('front-input');
     const frontPreview = document.getElementById('front-preview');
     const frontImage = document.getElementById('front-image');
@@ -50,31 +52,104 @@ document.addEventListener('DOMContentLoaded', () => {
     const backImage = document.getElementById('back-image');
     const backPlaceholder = document.getElementById('back-placeholder');
     const backLoading = document.getElementById('back-loading');
+    console.log('Back dropzone found:', !!backDropzone);
+
+    // Check if all required elements exist
+    if (!frontDropzone || !frontInput || !frontPreview || !frontImage || !frontPlaceholder || !frontLoading) {
+        console.error('Front dropzone elements not found:', {
+            frontDropzone: !!frontDropzone,
+            frontInput: !!frontInput,
+            frontPreview: !!frontPreview,
+            frontImage: !!frontImage,
+            frontPlaceholder: !!frontPlaceholder,
+            frontLoading: !!frontLoading
+        });
+        return;
+    }
+
+    if (!backDropzone || !backInput || !backPreview || !backImage || !backPlaceholder || !backLoading) {
+        console.error('Back dropzone elements not found:', {
+            backDropzone: !!backDropzone,
+            backInput: !!backInput,
+            backPreview: !!backPreview,
+            backImage: !!backImage,
+            backPlaceholder: !!backPlaceholder,
+            backLoading: !!backLoading
+        });
+        return;
+    }
+    
+    console.log('All elements found, setting up drag and drop...');
+
+    // Prevent default drag behavior on document to allow drops (only add once)
+    if (!window.idReaderDragHandlersAdded) {
+        document.addEventListener('dragover', (e) => {
+            e.preventDefault();
+        });
+        
+        document.addEventListener('drop', (e) => {
+            // Only prevent default if not dropping on a dropzone
+            if (!e.target.closest('.upload-zone')) {
+                e.preventDefault();
+            }
+        });
+        window.idReaderDragHandlersAdded = true;
+    }
 
     // Common drag and drop handlers
     function setupDropzone(dropzone, input, preview, image, placeholder, loading, side) {
+        console.log(`Setting up dropzone for ${side}...`);
+        
         // Click to upload
-        dropzone.addEventListener('click', () => input.click());
+        dropzone.addEventListener('click', () => {
+            console.log(`${side} dropzone clicked`);
+            input.click();
+        });
+        
+        // Track drag state to prevent flickering
+        let dragCounter = 0;
         
         // Drag and drop
-        dropzone.addEventListener('dragover', (e) => {
+        dropzone.addEventListener('dragenter', (e) => {
+            console.log(`${side} dragenter`);
             e.preventDefault();
+            e.stopPropagation();
+            dragCounter++;
             dropzone.classList.add('border-blue-500', 'bg-blue-50', 'dark:bg-blue-900');
         });
         
-        dropzone.addEventListener('dragleave', () => {
-            dropzone.classList.remove('border-blue-500', 'bg-blue-50', 'dark:bg-blue-900');
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            e.dataTransfer.dropEffect = 'copy';
+            dropzone.classList.add('border-blue-500', 'bg-blue-50', 'dark:bg-blue-900');
+        });
+        
+        dropzone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dragCounter--;
+            if (dragCounter === 0) {
+                console.log(`${side} dragleave - removing highlight`);
+                dropzone.classList.remove('border-blue-500', 'bg-blue-50', 'dark:bg-blue-900');
+            }
         });
         
         dropzone.addEventListener('drop', (e) => {
+            console.log(`${side} drop event fired`);
             e.preventDefault();
+            e.stopPropagation();
+            dragCounter = 0;
             dropzone.classList.remove('border-blue-500', 'bg-blue-50', 'dark:bg-blue-900');
             
             const files = e.dataTransfer.files;
+            console.log(`${side} dropped ${files.length} file(s)`);
             if (files.length > 0) {
                 handleFile(files[0], input, preview, image, placeholder, loading, side);
             }
         });
+        
+        console.log(`${side} dropzone setup complete`);
         
         input.addEventListener('change', (e) => {
             if (e.target.files.length > 0) {
@@ -93,18 +168,36 @@ document.addEventListener('DOMContentLoaded', () => {
         reader.onload = async (e) => {
             const imageUrl = e.target.result;
             image.src = imageUrl;
-            preview.classList.remove('hidden');
-            placeholder.classList.add('hidden');
-            loading.classList.remove('hidden');
+            
+            // Show preview and hide placeholder (using style.display since it's inline style)
+            preview.style.display = 'block';
+            placeholder.style.display = 'none';
+            loading.style.display = 'block';
+            
+            console.log(`Image loaded for ${side}, showing preview...`);
             
             try {
                 // Send image to backend for Google Cloud Vision OCR
+                console.log(`Processing ${side} image...`);
                 await processImageWithGoogleOCR(file, side);
+                console.log(`✅ Successfully processed ${side} image`);
             } catch (error) {
-                console.error('Error processing image:', error);
-                alert('Error processing image: ' + (error.message || 'Please try again.'));
+                console.error(`❌ Error processing ${side} image:`, error);
+                
+                // Show error message to user
+                let errorMessage = error.message || 'Unknown error occurred';
+                
+                // If it's a detailed error from the server, show it
+                if (error.message && error.message.length > 100) {
+                    // For long error messages, show a modal instead of alert
+                    showErrorModal(`OCR Processing Error (${side})`, errorMessage);
+                } else {
+                    alert(`Error processing ${side} image: ${errorMessage}`);
+                }
             } finally {
-                loading.classList.add('hidden');
+                // Hide loading indicator after processing is complete
+                loading.style.display = 'none';
+                console.log(`Loading indicator hidden for ${side}`);
             }
         };
         reader.readAsDataURL(file);
@@ -112,6 +205,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Process image using Google Cloud Vision API via backend
     async function processImageWithGoogleOCR(file, side) {
+        console.log(`Starting OCR processing for ${side}...`, {
+            fileName: file.name,
+            fileSize: file.size,
+            fileType: file.type
+        });
+        
         const formData = new FormData();
         formData.append('image', file);
         formData.append('side', side);
@@ -128,9 +227,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
             
             if (!csrfToken) {
+                console.error('CSRF token not found');
                 throw new Error('CSRF token not found. Please refresh the page.');
             }
 
+            console.log('Sending OCR request to /admin/id-reader/ocr...');
             const response = await fetch('/admin/id-reader/ocr', {
                 method: 'POST',
                 headers: {
@@ -138,6 +239,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     'Accept': 'application/json',
                 },
                 body: formData
+            });
+
+            console.log('OCR Response received:', {
+                status: response.status,
+                statusText: response.statusText,
+                contentType: response.headers.get('content-type')
             });
 
             // Check if response is actually JSON
@@ -232,22 +339,36 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             const text = data.text || '';
-            console.log(`Extracted text from ${side}:`, text);
+            console.log(`✅ OCR Success! Extracted text from ${side}:`, text.substring(0, 200) + (text.length > 200 ? '...' : ''));
 
             // Show extracted text in debug panel
             showExtractedText(side, text);
 
             // Clean the text first
             const cleanedText = cleanText(text);
-            console.log(`Cleaned text from ${side}:`, cleanedText);
+            console.log(`Cleaned text from ${side}:`, cleanedText.substring(0, 200) + (cleanedText.length > 200 ? '...' : ''));
 
             if (side === 'front') {
                 extractFrontData(cleanedText, text);
             } else {
                 extractBackData(cleanedText, text);
             }
+            
+            console.log(`✅ OCR processing complete for ${side}`);
         } catch (error) {
-            console.error('OCR Error:', error);
+            console.error(`❌ OCR Error for ${side}:`, error);
+            console.error('Error details:', {
+                message: error.message,
+                stack: error.stack
+            });
+            
+            // Show error to user
+            let errorMessage = error.message || 'OCR processing failed';
+            if (error.message && error.message.includes('Server returned an error page')) {
+                errorMessage = 'Server error occurred. Please check the browser console for details.';
+            }
+            
+            alert(`OCR Error: ${errorMessage}`);
             throw error;
         }
     }
@@ -702,21 +823,26 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Setup both dropzones
+    console.log('Setting up front dropzone...');
     setupDropzone(frontDropzone, frontInput, frontPreview, frontImage, frontPlaceholder, frontLoading, 'front');
+    console.log('Setting up back dropzone...');
     setupDropzone(backDropzone, backInput, backPreview, backImage, backPlaceholder, backLoading, 'back');
+    console.log('Drag and drop setup complete!');
 
     // Clear all button
     const clearBtn = document.getElementById('clear-all');
     if (clearBtn) {
         clearBtn.addEventListener('click', () => {
             // Clear images
-            frontPreview.classList.add('hidden');
-            frontPlaceholder.classList.remove('hidden');
+            frontPreview.style.display = 'none';
+            frontPlaceholder.style.display = 'block';
             frontInput.value = '';
+            frontLoading.style.display = 'none';
             
-            backPreview.classList.add('hidden');
-            backPlaceholder.classList.remove('hidden');
+            backPreview.style.display = 'none';
+            backPlaceholder.style.display = 'block';
             backInput.value = '';
+            backLoading.style.display = 'none';
             
             // Clear all form fields
             document.querySelectorAll('#id-data-form input').forEach(input => {
@@ -803,12 +929,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     setTimeout(() => {
                         form.reset();
                         // Clear images
-                        frontPreview.classList.add('hidden');
-                        frontPlaceholder.classList.remove('hidden');
+                        frontPreview.style.display = 'none';
+                        frontPlaceholder.style.display = 'block';
                         frontInput.value = '';
-                        backPreview.classList.add('hidden');
-                        backPlaceholder.classList.remove('hidden');
+                        frontLoading.style.display = 'none';
+                        backPreview.style.display = 'none';
+                        backPlaceholder.style.display = 'block';
                         backInput.value = '';
+                        backLoading.style.display = 'none';
                         
                         // Clear file references
                         frontImageFile = null;
@@ -838,7 +966,15 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
-});
+}
+
+// Wait for DOM to be ready - handles both cases: if DOM is already loaded or if we need to wait
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initializeIdReader);
+} else {
+    // DOM is already loaded, run immediately
+    initializeIdReader();
+}
 
 // Toast notification function
 function showToast(message, type = 'info') {
@@ -863,6 +999,37 @@ function showToast(message, type = 'info') {
             toast.remove();
         }, 300);
     }, 4000);
+}
+
+// Function to show error modal
+function showErrorModal(title, errorMessage) {
+    const errorDiv = document.createElement('div');
+    errorDiv.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+    errorDiv.innerHTML = `
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-3xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-bold text-red-600 dark:text-red-400">${title}</h3>
+                    <button onclick="this.closest('.fixed').remove()" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+                <div class="space-y-4">
+                    <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded p-4">
+                        <pre class="text-sm text-red-800 dark:text-red-200 whitespace-pre-wrap font-mono">${errorMessage}</pre>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button onclick="this.closest('.fixed').remove()" class="px-4 py-2 bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 rounded hover:bg-gray-400 dark:hover:bg-gray-500 text-sm">
+                            Close
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(errorDiv);
 }
 
 // Function to show billing error modal
