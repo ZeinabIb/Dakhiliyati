@@ -167,12 +167,12 @@ function initializeIdReader() {
         const reader = new FileReader();
         reader.onload = async (e) => {
             const imageUrl = e.target.result;
-            image.src = imageUrl;
+            if (image) image.src = imageUrl;
             
             // Show preview and hide placeholder (using style.display since it's inline style)
-            preview.style.display = 'block';
-            placeholder.style.display = 'none';
-            loading.style.display = 'block';
+            if (preview && preview.style) preview.style.display = 'block';
+            if (placeholder && placeholder.style) placeholder.style.display = 'none';
+            if (loading && loading.style) loading.style.display = 'block';
             
             console.log(`Image loaded for ${side}, showing preview...`);
             
@@ -196,7 +196,9 @@ function initializeIdReader() {
                 }
             } finally {
                 // Hide loading indicator after processing is complete
-                loading.style.display = 'none';
+                if (loading && loading.style) {
+                    loading.style.display = 'none';
+                }
                 console.log(`Loading indicator hidden for ${side}`);
             }
         };
@@ -341,6 +343,14 @@ function initializeIdReader() {
             const text = data.text || '';
             console.log(`✅ OCR Success! Extracted text from ${side}:`, text.substring(0, 200) + (text.length > 200 ? '...' : ''));
 
+            // Handle face image extraction if present (only for front side)
+            if (side === 'front' && data.face_image) {
+                console.log('✅ Face image extracted!');
+                displayExtractedFace(data.face_image);
+                // Store face image for form submission
+                window.extractedFaceImage = data.face_image;
+            }
+
             // Show extracted text in debug panel
             showExtractedText(side, text);
 
@@ -373,28 +383,103 @@ function initializeIdReader() {
         }
     }
 
+    // Display extracted face image
+    function displayExtractedFace(faceImageBase64) {
+        // Check if face preview container exists, if not create it
+        let faceContainer = document.getElementById('extracted-face-container');
+        if (!faceContainer) {
+            // Find the grid container that holds the front and back ID cards
+            const gridContainer = document.querySelector('.grid.grid-2');
+            if (!gridContainer || !gridContainer.parentNode) {
+                console.error('Grid container not found, cannot display face image');
+                return;
+            }
+            
+            // Create a new row below the grid for the face image
+            const faceRow = document.createElement('div');
+            faceRow.id = 'extracted-face-container';
+            faceRow.style.marginTop = '1.5rem';
+            faceRow.style.width = '100%';
+            
+            faceRow.innerHTML = `
+                <div class="card" style="max-width: 400px; margin: 0 auto;">
+                    <div class="card-title" style="display: flex; align-items: center; gap: 0.5rem;">
+                        <svg style="width: 20px; height: 20px; color: #6366f1;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+                        </svg>
+                        Extracted Face Image
+                    </div>
+                    <div style="text-align: center; padding: 2rem; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 12px; margin: 1rem;">
+                        <div style="display: inline-block; padding: 0.5rem; background: white; border-radius: 16px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);">
+                            <img id="extracted-face-image" src="" alt="Extracted Face" style="width: 180px; height: 220px; object-fit: cover; border-radius: 12px; border: 3px solid #6366f1; display: block;">
+                        </div>
+                        <p style="color: #64748b; font-size: 0.875rem; margin-top: 1rem; font-weight: 500;">
+                            <svg style="width: 16px; height: 16px; display: inline-block; vertical-align: middle; margin-right: 0.25rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            Face automatically extracted from ID card
+                        </p>
+                    </div>
+                </div>
+            `;
+            
+            // Insert after the grid container
+            gridContainer.parentNode.insertBefore(faceRow, gridContainer.nextSibling);
+            
+            // Reassign faceContainer to the newly created element
+            faceContainer = document.getElementById('extracted-face-container');
+        }
+        
+        // Show container and set image (with null check)
+        if (faceContainer && faceContainer.style) {
+            faceContainer.style.display = 'block';
+        }
+        
+        const faceImage = document.getElementById('extracted-face-image');
+        if (faceImage) {
+            faceImage.src = faceImageBase64;
+            console.log('Face image displayed in UI');
+        } else {
+            console.error('Face image element not found');
+        }
+    }
+
     // Show extracted text for debugging
     function showExtractedText(side, text) {
         // Show debug panel
         const debugPanel = document.getElementById('ocr-debug-panel');
         if (debugPanel) {
-            debugPanel.classList.remove('hidden');
+            debugPanel.style.display = 'block'; // Use style.display instead of classList
         }
         
         // Create or update debug content
         let content = document.getElementById('ocr-debug-content');
         if (!content) return;
         
+        // Show FULL text (not truncated) for debugging
         const sideDiv = document.getElementById(`ocr-debug-${side}`);
         if (sideDiv) {
-            sideDiv.textContent = `${side.toUpperCase()}: ${text.substring(0, 500)}${text.length > 500 ? '...' : ''}`;
+            sideDiv.innerHTML = `<strong style="color: #6366f1; display: block; margin-bottom: 0.5rem;">${side.toUpperCase()} SIDE OCR TEXT (Full):</strong><pre style="white-space: pre-wrap; word-wrap: break-word; margin: 0; padding: 0.5rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px;">${escapeHtml(text)}</pre>`;
         } else {
             const div = document.createElement('div');
             div.id = `ocr-debug-${side}`;
-            div.className = 'font-mono text-xs break-words text-gray-700 dark:text-gray-300';
-            div.textContent = `${side.toUpperCase()}: ${text.substring(0, 500)}${text.length > 500 ? '...' : ''}`;
+            div.style.marginBottom = '1.5rem';
+            div.style.paddingBottom = '1rem';
+            div.style.borderBottom = '2px solid #e2e8f0';
+            div.innerHTML = `<strong style="color: #6366f1; display: block; margin-bottom: 0.5rem;">${side.toUpperCase()} SIDE OCR TEXT (Full):</strong><pre style="white-space: pre-wrap; word-wrap: break-word; margin: 0; padding: 0.5rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; font-family: monospace; font-size: 0.75rem;">${escapeHtml(text)}</pre>`;
             content.appendChild(div);
         }
+        
+        console.log(`=== FULL OCR TEXT FOR ${side.toUpperCase()} ===`);
+        console.log(text);
+        console.log(`=== END OCR TEXT ===`);
+    }
+    
+    // Helper function to escape HTML
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
     }
 
     // Clean OCR text - remove common OCR errors
@@ -473,13 +558,15 @@ function initializeIdReader() {
             }
         }
         
-        // Extract father's name (اسم الأب)
-        let fatherMatch = text.match(/اسم\s*الاب\s*[:：]\s*([^\n\r]+?)(?:\n|$|اسم|محل)/i) ||
-                         text.match(/اسم\s*الأب\s*[:：]\s*([^\n\r]+?)(?:\n|$|اسم)/i) ||
-                         original.match(/اسم\s*الاب\s*[:：]\s*([^\n\r]+?)(?:\n|$|اسم|محل)/i) ||
-                         text.match(/اسم\s*الاب[:\s]*([^\n\r]+?)(?=\n|$|اسم|محل|ال)/i);
+        // Extract father's name (اسم الأب) - stop before "اسم الأم" or "اسم الام"
+        let fatherMatch = text.match(/اسم\s*الاب\s*[:：]\s*([^\n\r]+?)(?=\s*اسم\s*ال[أا]م|اسم\s*الام|\n|$|محل)/i) ||
+                         text.match(/اسم\s*الأب\s*[:：]\s*([^\n\r]+?)(?=\s*اسم\s*ال[أا]م|اسم\s*الام|\n|$)/i) ||
+                         original.match(/اسم\s*الاب\s*[:：]\s*([^\n\r]+?)(?=\s*اسم\s*ال[أا]م|اسم\s*الام|\n|$|محل)/i) ||
+                         text.match(/اسم\s*الاب[:\s]*([^\n\r]+?)(?=\s*اسم\s*ال[أا]م|اسم\s*الام|\n|$|محل|ال)/i);
         if (fatherMatch) {
             let father = fatherMatch[1].trim();
+            // Remove any trailing "الام" or "الأم" that might have been captured
+            father = father.replace(/\s*ال[أا]م\s*.*$/, '').replace(/\s*الام\s*.*$/, '');
             father = father.replace(/[|]/g, '').replace(/\s+/g, ' ').trim();
             const arabicParts = father.match(/[\u0600-\u06FF]+/g);
             if (arabicParts && arabicParts.length > 0) {
@@ -489,25 +576,109 @@ function initializeIdReader() {
             }
         }
         
-        // Extract mother's name (اسم الأم)
-        let motherMatch = text.match(/اسم\s*الام\s*وشهرتها\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
-                          text.match(/اسم\s*الأم\s*وشهرتها\s*[:：]\s*([^\n\r]+?)(?:\n|$)/i) ||
-                          original.match(/اسم\s*الام\s*وشهرتها\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
-                          text.match(/اسم\s*الام[:\s]*([^\n\r]+?)(?:\n|$|محل|ال)/i) ||
-                          original.match(/اسم\s*الام[:\s]*([^\n\r]+?)(?:\n|$|محل|ال)/i);
+        // Extract mother's name (اسم الأم) - look for "اسم الأم" or "اسم الام" with optional "وشهرتها"
+        // IMPORTANT: OCR sometimes shows "الام وشهرتها" without "اسم" prefix
+        // Try multiple patterns to handle different OCR variations
+        let motherMatch = 
+            // Pattern 1: "الام وشهرتها : لطيفه البخاري" (without "اسم" - most common in OCR)
+            text.match(/ال[أا]م\s*وشهرتها\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+            original.match(/ال[أا]م\s*وشهرتها\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+            // Pattern 2: "الام وشهرتها : لطيفه البخاري" (without "اسم")
+            text.match(/الام\s*وشهرتها\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+            original.match(/الام\s*وشهرتها\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+            // Pattern 3: "اسم الام وشهرتها : لطيفه البخاري" (with "اسم")
+            text.match(/اسم\s*ال[أا]م\s*وشهرتها\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+            original.match(/اسم\s*ال[أا]م\s*وشهرتها\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+            // Pattern 4: "اسم الام وشهرتها : لطيفه البخاري" (with "اسم")
+            text.match(/اسم\s*الام\s*وشهرتها\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+            original.match(/اسم\s*الام\s*وشهرتها\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+            // Pattern 5: "اسم الأم : لطيفه البخاري" (without وشهرتها)
+            text.match(/اسم\s*ال[أا]م\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+            original.match(/اسم\s*ال[أا]م\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+            // Pattern 6: "اسم الام : لطيفه البخاري" (without وشهرتها)
+            text.match(/اسم\s*الام\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+            original.match(/اسم\s*الام\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+            // Pattern 7: More flexible - any variation with or without وشهرتها
+            text.match(/اسم\s*ال[أا]م[:\s]*(?:وشهرتها)?[:\s]*([^\n\r]+?)(?=\n|$|محل|ال)/i) ||
+            text.match(/اسم\s*الام[:\s]*(?:وشهرتها)?[:\s]*([^\n\r]+?)(?=\n|$|محل|ال)/i) ||
+            original.match(/اسم\s*ال[أا]م[:\s]*(?:وشهرتها)?[:\s]*([^\n\r]+?)(?=\n|$|محل|ال)/i) ||
+            original.match(/اسم\s*الام[:\s]*(?:وشهرتها)?[:\s]*([^\n\r]+?)(?=\n|$|محل|ال)/i);
+        
         if (motherMatch) {
             let mother = motherMatch[1].trim();
+            console.log('Mother name raw match:', mother);
+            
+            // Clean up OCR errors
             mother = mother.replace(/Wes\s*/gi, '').replace(/\s*3\s*/g, ' ').replace(/[|©\[\]\u200E\u200F]/g, '').replace(/\s+/g, ' ').trim();
+            
+            // Extract Arabic words
             const arabicWords = mother.match(/[\u0600-\u06FF]+/g) || [];
             const englishWords = mother.match(/[A-Za-z]{2,}/g) || [];
             const allWords = [...arabicWords, ...englishWords];
+            
+            console.log('Mother name extracted words:', allWords);
+            
             if (allWords.length > 0) {
-                document.getElementById('mother_name').value = allWords.join(' ').trim();
+                const motherName = allWords.join(' ').trim();
+                document.getElementById('mother_name').value = motherName;
+                console.log('Mother name set to:', motherName);
             } else if (mother.trim().length > 0 && mother.trim().length < 50) {
                 const cleaned = mother.replace(/[^\u0600-\u06FF\sA-Za-z]/g, '').trim();
                 if (cleaned.length > 0) {
                     document.getElementById('mother_name').value = cleaned;
+                    console.log('Mother name set to (cleaned):', cleaned);
                 }
+            }
+        } else {
+            console.log('Mother name not found with standard patterns. Trying fallback...');
+            
+            // Fallback: Look for text after father's name that might contain mother's name
+            // Sometimes OCR puts them together like "حسن الام وشهرتها لطيفه البخاري"
+            const fatherField = document.getElementById('father_name').value;
+            if (fatherField) {
+                // Check if father's name field contains mother's name (common OCR error)
+                const combinedMatch = original.match(/اسم\s*الاب\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+                                     text.match(/اسم\s*الاب\s*[:：]\s*([^\n\r]+?)(?:\n|$|محل)/i);
+                
+                if (combinedMatch) {
+                    const combinedText = combinedMatch[1];
+                    // Try to extract mother's name from combined text
+                    // Look for "الام" or "الأم" followed by "وشهرتها" and then the name
+                    const motherInCombined = combinedText.match(/ال[أا]م\s*وشهرتها\s*[:：]?\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+                                           combinedText.match(/الام\s*وشهرتها\s*[:：]?\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+                                           combinedText.match(/ال[أا]م\s*وشهرتها\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+                                           combinedText.match(/الام\s*وشهرتها\s*([^\n\r]+?)(?:\n|$|محل)/i);
+                    
+                    if (motherInCombined) {
+                        let mother = motherInCombined[1].trim();
+                        mother = mother.replace(/Wes\s*/gi, '').replace(/\s*3\s*/g, ' ').replace(/[|©\[\]\u200E\u200F]/g, '').replace(/\s+/g, ' ').trim();
+                        const arabicWords = mother.match(/[\u0600-\u06FF]+/g) || [];
+                        if (arabicWords.length > 0) {
+                            document.getElementById('mother_name').value = arabicWords.join(' ').trim();
+                            console.log('Mother name extracted from combined text:', arabicWords.join(' '));
+                        }
+                    } else {
+                        // Try to split: if text contains both father and mother, extract mother part
+                        // Pattern: "حسن الام وشهرتها لطيفه البخاري"
+                        const splitMatch = combinedText.match(/([^\s]+)\s+ال[أا]م\s*وشهرتها\s*([^\n\r]+?)(?:\n|$|محل)/i) ||
+                                         combinedText.match(/([^\s]+)\s+الام\s*وشهرتها\s*([^\n\r]+?)(?:\n|$|محل)/i);
+                        if (splitMatch && splitMatch[2]) {
+                            let mother = splitMatch[2].trim();
+                            mother = mother.replace(/Wes\s*/gi, '').replace(/\s*3\s*/g, ' ').replace(/[|©\[\]\u200E\u200F]/g, '').replace(/\s+/g, ' ').trim();
+                            const arabicWords = mother.match(/[\u0600-\u06FF]+/g) || [];
+                            if (arabicWords.length > 0) {
+                                document.getElementById('mother_name').value = arabicWords.join(' ').trim();
+                                console.log('Mother name extracted from split text:', arabicWords.join(' '));
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // Debug: try to find any mention of mother
+            const motherDebug = text.match(/اسم.*[أا]م.*[:：]/i) || original.match(/اسم.*[أا]م.*[:：]/i);
+            if (motherDebug) {
+                console.log('Found potential mother name pattern:', motherDebug[0]);
             }
         }
         
@@ -834,15 +1005,24 @@ function initializeIdReader() {
     if (clearBtn) {
         clearBtn.addEventListener('click', () => {
             // Clear images
-            frontPreview.style.display = 'none';
-            frontPlaceholder.style.display = 'block';
-            frontInput.value = '';
-            frontLoading.style.display = 'none';
+            if (frontPreview && frontPreview.style) frontPreview.style.display = 'none';
+            if (frontPlaceholder && frontPlaceholder.style) frontPlaceholder.style.display = 'block';
+            if (frontInput) frontInput.value = '';
+            if (frontLoading && frontLoading.style) frontLoading.style.display = 'none';
             
-            backPreview.style.display = 'none';
-            backPlaceholder.style.display = 'block';
-            backInput.value = '';
-            backLoading.style.display = 'none';
+            if (backPreview && backPreview.style) backPreview.style.display = 'none';
+            if (backPlaceholder && backPlaceholder.style) backPlaceholder.style.display = 'block';
+            if (backInput) backInput.value = '';
+            if (backLoading && backLoading.style) backLoading.style.display = 'none';
+            
+            // Hide extracted face container
+            const faceContainer = document.getElementById('extracted-face-container');
+            if (faceContainer && faceContainer.style) {
+                faceContainer.style.display = 'none';
+            }
+            
+            // Clear extracted face image
+            window.extractedFaceImage = null;
             
             // Clear all form fields
             document.querySelectorAll('#id-data-form input').forEach(input => {
@@ -851,8 +1031,8 @@ function initializeIdReader() {
             
             // Hide debug panel
             const debugPanel = document.getElementById('ocr-debug-panel');
-            if (debugPanel) {
-                debugPanel.classList.add('hidden');
+            if (debugPanel && debugPanel.style) {
+                debugPanel.style.display = 'none';
             }
         });
     }
@@ -929,18 +1109,25 @@ function initializeIdReader() {
                     setTimeout(() => {
                         form.reset();
                         // Clear images
-                        frontPreview.style.display = 'none';
-                        frontPlaceholder.style.display = 'block';
-                        frontInput.value = '';
-                        frontLoading.style.display = 'none';
-                        backPreview.style.display = 'none';
-                        backPlaceholder.style.display = 'block';
-                        backInput.value = '';
-                        backLoading.style.display = 'none';
+                        if (frontPreview && frontPreview.style) frontPreview.style.display = 'none';
+                        if (frontPlaceholder && frontPlaceholder.style) frontPlaceholder.style.display = 'block';
+                        if (frontInput) frontInput.value = '';
+                        if (frontLoading && frontLoading.style) frontLoading.style.display = 'none';
+                        if (backPreview && backPreview.style) backPreview.style.display = 'none';
+                        if (backPlaceholder && backPlaceholder.style) backPlaceholder.style.display = 'block';
+                        if (backInput) backInput.value = '';
+                        if (backLoading && backLoading.style) backLoading.style.display = 'none';
+                        
+                        // Hide extracted face container
+                        const faceContainer = document.getElementById('extracted-face-container');
+                        if (faceContainer) {
+                            faceContainer.style.display = 'none';
+                        }
                         
                         // Clear file references
                         frontImageFile = null;
                         backImageFile = null;
+                        window.extractedFaceImage = null;
                         
                         // Hide debug panel
                         const debugPanel = document.getElementById('ocr-debug-panel');

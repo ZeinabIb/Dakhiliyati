@@ -146,12 +146,19 @@ class OcrController extends AdminController
                 }
             }
 
+            // Extract face image if processing front side
+            $faceImageBase64 = null;
+            if ($request->input('side') === 'front') {
+                $faceImageBase64 = $this->extractFaceImageAsBase64($imageContent);
+            }
+
             $imageAnnotator->close();
 
             return response()->json([
                 'success' => true,
                 'text' => $extractedText,
-                'side' => $request->input('side')
+                'side' => $request->input('side'),
+                'face_image' => $faceImageBase64 // Base64 encoded face image
             ]);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
@@ -292,6 +299,129 @@ class OcrController extends AdminController
             if (file_exists($envPath)) {
                 return json_decode(file_get_contents($envPath), true);
             }
+        }
+
+        return null;
+    }
+
+    /**
+     * Extract face image from ID card and return as base64
+     */
+    private function extractFaceImageAsBase64($imageData)
+    {
+        try {
+            // Get credentials
+            $credentials = $this->getCredentials();
+            if (!$credentials) {
+                \Log::warning('Google Cloud credentials not found for face extraction');
+                return null;
+            }
+
+            // Initialize Google Cloud Vision client
+            $imageAnnotator = new ImageAnnotatorClient([
+                'credentials' => $credentials
+            ]);
+
+            // Create image object
+            $image = new Image();
+            $image->setContent($imageData);
+
+            // Create feature for face detection
+            $feature = new Feature();
+            $feature->setType(Type::FACE_DETECTION);
+
+            // Create annotate image request
+            $annotateRequest = new AnnotateImageRequest();
+            $annotateRequest->setImage($image);
+            $annotateRequest->setFeatures([$feature]);
+
+            // Create batch request
+            $batchRequest = new BatchAnnotateImagesRequest();
+            $batchRequest->setRequests([$annotateRequest]);
+
+            // Perform face detection
+            $response = $imageAnnotator->batchAnnotateImages($batchRequest);
+            $responses = $response->getResponses();
+
+            if ($responses && count($responses) > 0) {
+                $firstResponse = $responses[0];
+                $faces = $firstResponse->getFaceAnnotations();
+
+                if ($faces && count($faces) > 0) {
+                    // Get the first (largest) face
+                    $face = $faces[0];
+                    $boundingPoly = $face->getBoundingPoly();
+                    $vertices = $boundingPoly->getVertices();
+
+                    if (count($vertices) >= 4) {
+                        $verticesArray = [];
+                        foreach ($vertices as $vertex) {
+                            $verticesArray[] = [
+                                'x' => $vertex->getX(),
+                                'y' => $vertex->getY()
+                            ];
+                        }
+                        $x1 = min(array_column($verticesArray, 'x'));
+                        $y1 = min(array_column($verticesArray, 'y'));
+                        $x2 = max(array_column($verticesArray, 'x'));
+                        $y2 = max(array_column($verticesArray, 'y'));
+
+                        // Check if GD extension is available
+                        if (!function_exists('imagecreatefromstring')) {
+                            \Log::warning('GD extension not available. Cannot extract face image.');
+                            $imageAnnotator->close();
+                            return null;
+                        }
+
+                        // Load original image
+                        $originalImage = \imagecreatefromstring($imageData);
+                        if (!$originalImage) {
+                            \Log::warning('Failed to create image from string');
+                            $imageAnnotator->close();
+                            return null;
+                        }
+
+                        // Get image dimensions
+                        $width = \imagesx($originalImage);
+                        $height = \imagesy($originalImage);
+
+                        // Calculate crop coordinates (add padding)
+                        $padding = 20;
+                        $cropX = max(0, $x1 - $padding);
+                        $cropY = max(0, $y1 - $padding);
+                        $cropWidth = min($width - $cropX, $x2 - $x1 + ($padding * 2));
+                        $cropHeight = min($height - $cropY, $y2 - $y1 + ($padding * 2));
+
+                        // Create cropped image
+                        $croppedImage = \imagecrop($originalImage, [
+                            'x' => $cropX,
+                            'y' => $cropY,
+                            'width' => $cropWidth,
+                            'height' => $cropHeight
+                        ]);
+
+                        if ($croppedImage) {
+                            // Capture cropped image as base64
+                            ob_start();
+                            \imagejpeg($croppedImage, null, 90);
+                            $imageData = ob_get_clean();
+                            $base64 = base64_encode($imageData);
+                            
+                            \imagedestroy($croppedImage);
+                            \imagedestroy($originalImage);
+                            $imageAnnotator->close();
+
+                            return 'data:image/jpeg;base64,' . $base64;
+                        }
+
+                        \imagedestroy($originalImage);
+                    }
+                }
+            }
+
+            $imageAnnotator->close();
+        } catch (\Exception $e) {
+            \Log::error('Face extraction error: ' . $e->getMessage());
         }
 
         return null;

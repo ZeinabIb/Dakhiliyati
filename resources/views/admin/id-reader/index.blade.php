@@ -161,8 +161,16 @@
 
 <!-- Debug Panel -->
 <div id="ocr-debug-panel" class="card" style="display: none; margin-top: 1.5rem;">
-    <div class="card-title">OCR Extracted Text (Debug)</div>
-    <div id="ocr-debug-content" style="font-family: monospace; font-size: 0.75rem; color: #64748b; white-space: pre-wrap; max-height: 300px; overflow-y: auto; background: #f8fafc; padding: 1rem; border-radius: 10px; border: 1px solid #e2e8f0;"></div>
+    <div class="card-title" style="display: flex; align-items: center; justify-content: space-between;">
+        <span style="display: flex; align-items: center; gap: 0.5rem;">
+            <svg style="width: 20px; height: 20px; color: #6366f1;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414A1 1 0 0119 7.414V19a2 2 0 01-2 2z"></path>
+            </svg>
+            OCR Extracted Text (Debug)
+        </span>
+        <button onclick="document.getElementById('ocr-debug-panel').style.display='none'" style="background: none; border: none; color: #64748b; cursor: pointer; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.875rem;">Hide</button>
+    </div>
+    <div id="ocr-debug-content" style="font-family: monospace; font-size: 0.75rem; color: #64748b; white-space: pre-wrap; max-height: 500px; overflow-y: auto; background: #f8fafc; padding: 1rem; border-radius: 10px; border: 1px solid #e2e8f0;"></div>
 </div>
 
 <style>
