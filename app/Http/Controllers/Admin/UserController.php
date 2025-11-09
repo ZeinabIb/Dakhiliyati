@@ -9,6 +9,15 @@ use App\Models\Role;
 class UserController extends AdminController
 {
     /**
+     * Display all users.
+     */
+    public function index()
+    {
+        $users = User::with('roles')->latest()->paginate(15);
+        return view('admin.users.index', compact('users'));
+    }
+
+    /**
      * Display all users with citizen role.
      */
     public function citizens()
@@ -27,6 +36,67 @@ class UserController extends AdminController
         }
 
         return view('admin.users.citizens', compact('citizens'));
+    }
+
+    /**
+     * Show the form for creating a new user.
+     */
+    public function create()
+    {
+        $roles = Role::all();
+        return view('admin.users.create', compact('roles'));
+    }
+
+    /**
+     * Store a newly created user in storage.
+     */
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|string|email|max:255|unique:users,email',
+            'username' => 'nullable|string|max:255|unique:users,username',
+            'password' => 'required|string|min:8|confirmed',
+            'roles' => 'required|array|min:1',
+            'roles.*' => 'exists:roles,id',
+            // Optional ID Card fields
+            'surname' => 'nullable|string|max:255',
+            'father_name' => 'nullable|string|max:255',
+            'mother_name' => 'nullable|string|max:255',
+            'place_of_birth' => 'nullable|string|max:255',
+            'date_of_birth' => 'nullable|date',
+            'id_number' => 'nullable|string|max:255|unique:users,id_number',
+            'gender' => 'nullable|string|max:255',
+            'marital_status' => 'nullable|string|max:255',
+            'husband_name' => 'nullable|string|max:255',
+            'registration_number' => 'nullable|string|max:255',
+            'neighborhood' => 'nullable|string|max:255',
+            'governorate' => 'nullable|string|max:255',
+            'district' => 'nullable|string|max:255',
+            'date_of_issue' => 'nullable|date',
+            'blood_type' => 'nullable|string|max:10',
+        ]);
+
+        // Hash password
+        $validated['password'] = bcrypt($validated['password']);
+
+        // If surname is not provided, use the full name for both name and surname
+        if (empty($validated['surname'])) {
+            $validated['surname'] = $validated['name'];
+        }
+
+        // Extract roles before creating user
+        $roles = $validated['roles'];
+        unset($validated['roles']);
+
+        // Create user
+        $user = User::create($validated);
+
+        // Assign roles
+        $user->roles()->attach($roles);
+
+        return redirect()->route('admin.users.index')
+            ->with('success', 'User created successfully with ' . count($roles) . ' role(s).');
     }
 
     /**
@@ -73,6 +143,6 @@ class UserController extends AdminController
     {
         $user->delete();
 
-        return redirect()->route('admin.users.citizens')->with('success', 'Citizen deleted successfully');
+        return redirect()->route('admin.users.citizens')->with('success', 'Record deleted successfully');
     }
 }

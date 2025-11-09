@@ -402,7 +402,7 @@ function initializeIdReader() {
             faceRow.style.width = '100%';
             
             faceRow.innerHTML = `
-                <div class="card" style="max-width: 400px; margin: 0 auto;">
+                <div class="card" style="width: 100%;">
                     <div class="card-title" style="display: flex; align-items: center; gap: 0.5rem;">
                         <svg style="width: 20px; height: 20px; color: #6366f1;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
@@ -410,8 +410,8 @@ function initializeIdReader() {
                         Extracted Face Image
                     </div>
                     <div style="text-align: center; padding: 2rem; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 12px; margin: 1rem;">
-                        <div style="display: inline-block; padding: 0.5rem; background: white; border-radius: 16px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);">
-                            <img id="extracted-face-image" src="" alt="Extracted Face" style="width: 180px; height: 220px; object-fit: cover; border-radius: 12px; border: 3px solid #6366f1; display: block;">
+                        <div style="display: inline-block; padding: 1rem; background: white; border-radius: 16px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1); max-width: 100%;">
+                            <img id="extracted-face-image" src="" alt="Extracted Face" style="width: auto; max-width: 300px; height: auto; max-height: 400px; object-fit: contain; border-radius: 12px; border: 3px solid #6366f1; display: block; box-shadow: 0 2px 8px rgba(99, 102, 241, 0.2);">
                         </div>
                         <p style="color: #64748b; font-size: 0.875rem; margin-top: 1rem; font-weight: 500;">
                             <svg style="width: 16px; height: 16px; display: inline-block; vertical-align: middle; margin-right: 0.25rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -528,18 +528,38 @@ function initializeIdReader() {
         const text = cleanedText;
         const original = originalText;
         
-        // Extract name (الاسم)
-        let nameMatch = text.match(/الاسم\s*[:：]\s*([^\n\r]+?)(?:\n|$|الشهرة|اسم|ال)/i) || 
-                       text.match(/الاسم[:\s]*([^\n\r]+?)(?=\n|$|الشهرة|اسم|ال)/i) ||
-                       original.match(/الاسم\s*[:：]\s*([^\n\r]+?)(?:\n|$|الشهرة|اسم|ال)/i);
+        // Extract name (الاسم) - must stop before "الشهرة" (surname)
+        let nameMatch = text.match(/الاسم\s*[:：]\s*([^\n\r]+?)(?=\s*الشهرة|\n|$|اسم\s*الاب|اسم\s*ال[أا]م|ال)/i) || 
+                       text.match(/الاسم[:\s]*([^\n\r]+?)(?=\s*الشهرة|\n|$|اسم\s*الاب|اسم\s*ال[أا]م|ال)/i) ||
+                       original.match(/الاسم\s*[:：]\s*([^\n\r]+?)(?=\s*الشهرة|\n|$|اسم\s*الاب|اسم\s*ال[أا]م|ال)/i);
         if (nameMatch) {
             let name = nameMatch[1].trim();
-            name = name.replace(/[|]/g, '').replace(/\s+/g, ' ').trim();
+            // Remove "الشهرة" if it was accidentally captured
+            name = name.replace(/الشهرة\s*/g, '').replace(/[|]/g, '').replace(/\s+/g, ' ').trim();
+            
+            // Stop at "الشهرة" if it appears in the name
+            if (name.includes('الشهرة')) {
+                name = name.split('الشهرة')[0].trim();
+            }
+            
             const arabicParts = name.match(/[\u0600-\u06FF]+/g);
             if (arabicParts && arabicParts.length > 0) {
-                document.getElementById('name').value = arabicParts.join(' ').trim();
-            } else if (name.match(/[\u0600-\u06FF]/) && name.length < 30) {
+                // Filter out "الشهرة" from the parts
+                const filteredParts = arabicParts.filter(part => part !== 'الشهرة' && !part.includes('الشهرة'));
+                if (filteredParts.length > 0) {
+                    document.getElementById('name').value = filteredParts.join(' ').trim();
+                    console.log('Name extracted:', filteredParts.join(' '));
+                } else if (arabicParts.length > 0) {
+                    document.getElementById('name').value = arabicParts.join(' ').trim();
+                }
+            } else if (name.match(/[\u0600-\u06FF]/) && name.length < 30 && !name.includes('الشهرة')) {
                 document.getElementById('name').value = name.trim();
+            }
+        } else {
+            console.log('Name not found. Searching for patterns...');
+            const nameDebug = text.match(/الاسم.*الشهرة/i) || original.match(/الاسم.*الشهرة/i);
+            if (nameDebug) {
+                console.log('Found potential name pattern:', nameDebug[0]);
             }
         }
         
@@ -722,9 +742,83 @@ function initializeIdReader() {
         }
         
         // Extract ID number (رقم الهوية)
-        let idMatch = text.match(/رقم\s*الهوية\s*[:：]?\s*([\d٠-٩]{8,15})/i) ||
+        // Priority: Look for 12-digit numbers first, then 8-15 digit numbers
+        let idMatch = null;
+        
+        console.log('Extracting ID number...');
+        console.log('Text sample:', text.substring(0, 300));
+        console.log('Original sample:', original.substring(0, 300));
+        
+        // Pattern 1: Look for exactly 12-digit numbers (common format)
+        const twelveDigitNumbers = original.match(/[\d٠-٩]{12}/g);
+        if (twelveDigitNumbers && twelveDigitNumbers.length > 0) {
+            console.log('Found 12-digit numbers:', twelveDigitNumbers);
+            // Prefer numbers between date of birth and "بطاقة هوية"
+            const contextNumbers = [];
+            twelveDigitNumbers.forEach(num => {
+                const numIndex = original.indexOf(num);
+                const beforeText = original.substring(Math.max(0, numIndex - 200), numIndex);
+                const afterText = original.substring(numIndex + num.length, Math.min(original.length, numIndex + num.length + 200));
+                if (beforeText.match(/تاريخ\s*الولادة|١٩٨٠|1980|2003|2009/i) && 
+                    afterText.match(/بطاقة\s*هوية/i)) {
+                    contextNumbers.push(num);
+                }
+            });
+            if (contextNumbers.length > 0) {
+                idMatch = [null, contextNumbers[0]];
+                console.log('Using 12-digit number in context:', contextNumbers[0]);
+            } else {
+                idMatch = [null, twelveDigitNumbers[0]];
+                console.log('Using first 12-digit number:', twelveDigitNumbers[0]);
+            }
+        }
+        
+        // Pattern 2: Direct match with "رقم الهوية" label
+        if (!idMatch) {
+            idMatch = text.match(/رقم\s*الهوية\s*[:：]?\s*([\d٠-٩]{8,15})/i) ||
                      text.match(/رقم\s*الهوية[:\s]*([\d٠-٩]{8,15})/i) ||
                      original.match(/رقم\s*الهوية\s*[:：]?\s*([\d٠-٩]{8,15})/i);
+        }
+        
+        // Pattern 3: Find standalone numbers between date and "بطاقة هوية"
+        if (!idMatch) {
+            const allNumbers = original.match(/[\d٠-٩]{8,15}/g);
+            if (allNumbers && allNumbers.length > 0) {
+                console.log('Found numbers:', allNumbers);
+                const contextNumbers = [];
+                allNumbers.forEach(num => {
+                    const numIndex = original.indexOf(num);
+                    const beforeText = original.substring(Math.max(0, numIndex - 200), numIndex);
+                    const afterText = original.substring(numIndex + num.length, Math.min(original.length, numIndex + num.length + 200));
+                    // Check if it's between date of birth and بطاقة هوية
+                    if (beforeText.match(/تاريخ\s*الولادة|١٩٨٠|1980|2003|2009/i) && 
+                        afterText.match(/بطاقة\s*هوية/i)) {
+                        contextNumbers.push(num);
+                    }
+                });
+                if (contextNumbers.length > 0) {
+                    // Prefer longer numbers
+                    const longest = contextNumbers.sort((a, b) => {
+                        const aLen = a.replace(/[^\d٠-٩]/g, '').length;
+                        const bLen = b.replace(/[^\d٠-٩]/g, '').length;
+                        return bLen - aLen;
+                    })[0];
+                    idMatch = [null, longest];
+                    console.log('Using context-matched number:', longest);
+                } else {
+                    // Use longest number found
+                    const sorted = allNumbers.sort((a, b) => {
+                        const aLen = a.replace(/[^\d٠-٩]/g, '').length;
+                        const bLen = b.replace(/[^\d٠-٩]/g, '').length;
+                        return bLen - aLen;
+                    });
+                    idMatch = [null, sorted[0]];
+                    console.log('Using longest number:', sorted[0]);
+                }
+            }
+        }
+        
+        // Pattern 4: Fallback - any 8-15 digit number
         if (!idMatch) {
             const mixedNumbers = original.match(/[0-9٠-٩]{8,}[A-Za-z]?[0-9٠-٩]{1,}/g) ||
                                 original.match(/[A-Za-z]{2,}[0-9٠-٩]{8,}/g);
@@ -739,20 +833,38 @@ function initializeIdReader() {
                     idMatch = [null, digitsOnly];
                 }
             }
-            if (!idMatch) {
-                const numbers = original.match(/[\d٠-٩]{8,15}/g);
-                if (numbers && numbers.length > 0) {
-                    const sorted = numbers.sort((a, b) => b.length - a.length);
-                    idMatch = [null, sorted[0]];
-                }
-            }
         }
-        if (idMatch) {
-            let idNum = arabicToWestern(idMatch[1].trim());
+        
+        if (idMatch && idMatch[1]) {
+            let rawId = idMatch[1].trim();
+            console.log('Raw ID match:', rawId);
+            
+            // Convert Arabic/Persian numerals to Western
+            let idNum = arabicToWestern(rawId);
+            console.log('After arabicToWestern:', idNum);
+            
+            // Remove all non-digit characters
             idNum = idNum.replace(/[^\d]/g, '');
-            if (idNum.length >= 8) {
-                document.getElementById('id_number').value = idNum;
+            console.log('Final ID number:', idNum, 'Length:', idNum.length);
+            
+            // Verify conversion for debugging
+            if (rawId.includes('٢') || rawId.includes('٦') || rawId.includes('٠') || rawId.includes('٧') || rawId.includes('٣') || rawId.includes('٩')) {
+                console.log('Arabic numerals detected, converted to:', idNum);
             }
+            
+            if (idNum.length >= 8 && idNum.length <= 15) {
+                const idField = document.getElementById('id_number');
+                if (idField) {
+                    idField.value = idNum;
+                    console.log('✓ ID number set:', idNum);
+                } else {
+                    console.error('ID number field not found!');
+                }
+            } else {
+                console.warn('ID number length invalid:', idNum.length);
+            }
+        } else {
+            console.warn('Could not extract ID number');
         }
     }
 
@@ -948,31 +1060,82 @@ function initializeIdReader() {
         }
         
         // Extract date of issue (تاريخ الإصدار)
-        let issueMatch = text.match(/تاريخ\s*الإصدار\s*[:：]?\s*([\d٠-٩\/\-]{6,15})/i) ||
-                        text.match(/تاريخ\s*الإصدار[:\s]*([\d٠-٩\/\-]{6,15})/i) ||
-                        original.match(/تاريخ\s*الإصدار\s*[:：]?\s*([\d٠-٩\/\-]{6,15})/i);
+        // Try multiple patterns to handle different OCR variations
+        let issueMatch = 
+            // Pattern 1: "تاريخ الإصدار : ٢٠٠٧/٠٢/٢٤" (with space before colon)
+            text.match(/تاريخ\s*الإصدار\s*[:：]\s*([\d٠-٩۰-۹\/\-]{6,15})/i) ||
+            original.match(/تاريخ\s*الإصدار\s*[:：]\s*([\d٠-٩۰-۹\/\-]{6,15})/i) ||
+            // Pattern 2: "تاريخ الإصدار: ٢٠٠٧/٠٢/٢٤" (no space before colon)
+            text.match(/تاريخ\s*الإصدار[:：]([\d٠-٩۰-۹\/\-]{6,15})/i) ||
+            original.match(/تاريخ\s*الإصدار[:：]([\d٠-٩۰-۹\/\-]{6,15})/i) ||
+            // Pattern 3: More flexible spacing
+            text.match(/تاريخ\s*الإصدار[:\s]*([\d٠-٩۰-۹\/\-]{6,15})/i) ||
+            original.match(/تاريخ\s*الإصدار[:\s]*([\d٠-٩۰-۹\/\-]{6,15})/i) ||
+            // Pattern 4: Look for date pattern after "تاريخ الإصدار" (YYYY/MM/DD or YYYY-MM-DD)
+            text.match(/تاريخ\s*الإصدار[^\d٠-٩۰-۹]*([\d٠-٩۰-۹]{4}[\/\-][\d٠-٩۰-۹]{1,2}[\/\-][\d٠-٩۰-۹]{1,2})/i) ||
+            original.match(/تاريخ\s*الإصدار[^\d٠-٩۰-۹]*([\d٠-٩۰-۹]{4}[\/\-][\d٠-٩۰-۹]{1,2}[\/\-][\d٠-٩۰-۹]{1,2})/i) ||
+            // Pattern 5: Very flexible - any date pattern near "تاريخ الإصدار"
+            text.match(/تاريخ\s*الإصدار[^\n\r]{0,30}([\d٠-٩۰-۹]{4}[\/\-][\d٠-٩۰-۹]{1,2}[\/\-][\d٠-٩۰-۹]{1,2})/i) ||
+            original.match(/تاريخ\s*الإصدار[^\n\r]{0,30}([\d٠-٩۰-۹]{4}[\/\-][\d٠-٩۰-۹]{1,2}[\/\-][\d٠-٩۰-۹]{1,2})/i);
+        
         if (issueMatch) {
             let issueDate = arabicToWestern(issueMatch[1].trim());
-            issueDate = issueDate.replace(/[^\d٠-٩\/\-]/g, '');
+            issueDate = issueDate.replace(/[^\d٠-٩۰-۹\/\-]/g, '');
             issueDate = arabicToWestern(issueDate);
+            console.log('Date of issue extracted:', issueDate);
             if (issueDate.length >= 6) {
+                // Format as YYYY-MM-DD if it's in YYYY/MM/DD format
+                if (issueDate.includes('/')) {
+                    const parts = issueDate.split('/');
+                    if (parts.length === 3) {
+                        const year = parts[0].padStart(4, '0');
+                        const month = parts[1].padStart(2, '0');
+                        const day = parts[2].padStart(2, '0');
+                        issueDate = `${year}-${month}-${day}`;
+                    }
+                }
                 document.getElementById('date_of_issue').value = issueDate;
+                console.log('Date of issue set to:', issueDate);
+            }
+        } else {
+            console.log('Date of issue not found. Searching for patterns...');
+            const issueDebug = text.match(/تاريخ.*إصدار/i) || original.match(/تاريخ.*إصدار/i);
+            if (issueDebug) {
+                console.log('Found potential date of issue pattern:', issueDebug[0]);
             }
         }
         
         // Extract blood type (فئة الدم)
-        // Handle both formats: A+ and +A
-        let bloodMatch = text.match(/فئة\s*الدم\s*[:：]?\s*([\+\-]?[ABO][\+\-]?)/i) ||
-                         text.match(/فئة\s*الدم[:\s]*([\+\-]?[ABO][\+\-]?)/i) ||
-                         original.match(/فئة\s*الدم\s*[:：]?\s*([\+\-]?[ABO][\+\-]?)/i) ||
-                         text.match(/فئة\s*الدم[:\s]*([ABO][\+\-])(?=\s|$|\n)/i) ||
-                         original.match(/فئة\s*الدم[:\s]*([ABO][\+\-])(?=\s|$|\n)/i) ||
-                         text.match(/([ABO][\+\-])(?=\s|$|\n)/i) ||
-                         original.match(/([ABO][\+\-])(?=\s|$|\n)/i) ||
-                         text.match(/([\+\-][ABO])(?=\s|$|\n)/i) ||
-                         original.match(/([\+\-][ABO])(?=\s|$|\n)/i);
+        // Handle both formats: A+ and +A, and also handle Arabic-Indic numerals that might be OCR errors
+        let bloodMatch = 
+            // Pattern 1: "فئة الدم : A+" (with space before colon)
+            text.match(/فئة\s*الدم\s*[:：]\s*([\+\-]?[ABO][\+\-]?)/i) ||
+            original.match(/فئة\s*الدم\s*[:：]\s*([\+\-]?[ABO][\+\-]?)/i) ||
+            // Pattern 2: "فئة الدم: A+" (no space before colon)
+            text.match(/فئة\s*الدم\s*[:：]\s*([\+\-]?[ABO][\+\-]?)/i) ||
+            original.match(/فئة\s*الدم\s*[:：]\s*([\+\-]?[ABO][\+\-]?)/i) ||
+            // Pattern 3: More flexible spacing
+            text.match(/فئة\s*الدم[:\s]*([\+\-]?[ABO][\+\-]?)/i) ||
+            original.match(/فئة\s*الدم[:\s]*([\+\-]?[ABO][\+\-]?)/i) ||
+            // Pattern 4: "فئة الدم A+" (no colon)
+            text.match(/فئة\s*الدم\s+([\+\-]?[ABO][\+\-]?)(?=\s|$|\n)/i) ||
+            original.match(/فئة\s*الدم\s+([\+\-]?[ABO][\+\-]?)(?=\s|$|\n)/i) ||
+            // Pattern 5: Look for blood type after "فئة الدم"
+            text.match(/فئة\s*الدم[^\w]*([ABO][\+\-])(?=\s|$|\n)/i) ||
+            original.match(/فئة\s*الدم[^\w]*([ABO][\+\-])(?=\s|$|\n)/i) ||
+            // Pattern 6: Fallback - find any A+, B+, O+, A-, B-, O- near "فئة الدم"
+            text.match(/فئة\s*الدم[^\n\r]{0,20}([ABO][\+\-])/i) ||
+            original.match(/فئة\s*الدم[^\n\r]{0,20}([ABO][\+\-])/i) ||
+            // Pattern 7: Very flexible - any A+, B+, O+ pattern
+            text.match(/([ABO][\+\-])(?=\s|$|\n)/i) ||
+            original.match(/([ABO][\+\-])(?=\s|$|\n)/i) ||
+            text.match(/([\+\-][ABO])(?=\s|$|\n)/i) ||
+            original.match(/([\+\-][ABO])(?=\s|$|\n)/i);
+        
         if (bloodMatch) {
             let bloodType = bloodMatch[1].trim().toUpperCase();
+            console.log('Blood type raw match:', bloodType);
+            
             // Normalize format: convert +A to A+, -A to A-
             if (bloodType.match(/^[\+\-][ABO]$/)) {
                 // Format is +A or -A, convert to A+ or A-
@@ -989,6 +1152,19 @@ function initializeIdReader() {
                     bloodType = letter + sign;
                 }
                 document.getElementById('blood_type').value = bloodType;
+                console.log('Blood type set to:', bloodType);
+            } else {
+                console.log('Blood type format invalid:', bloodType);
+            }
+        } else {
+            console.log('Blood type not found. Searching for patterns...');
+            const bloodDebug = text.match(/فئة.*دم/i) || original.match(/فئة.*دم/i);
+            if (bloodDebug) {
+                console.log('Found potential blood type pattern:', bloodDebug[0]);
+                // Try to find any blood type pattern in the context
+                const context = text.substring(Math.max(0, text.indexOf('فئة') - 10), text.indexOf('فئة') + 50) ||
+                               original.substring(Math.max(0, original.indexOf('فئة') - 10), original.indexOf('فئة') + 50);
+                console.log('Context around "فئة الدم":', context);
             }
         }
     }

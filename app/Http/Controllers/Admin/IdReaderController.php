@@ -34,7 +34,7 @@ class IdReaderController extends AdminController
             'mother_name' => 'nullable|string|max:255',
             'place_of_birth' => 'nullable|string|max:255',
             'date_of_birth' => 'nullable|date',
-            'id_number' => 'nullable|string|max:255',
+            'id_number' => 'nullable|string|max:255', // ID number is optional - accounts can exist without it
             'gender' => 'nullable|string|max:255',
             'marital_status' => 'nullable|string|max:255',
             'husband_name' => 'nullable|string|max:255',
@@ -47,7 +47,7 @@ class IdReaderController extends AdminController
             'front_image' => 'nullable|string', // Base64 image data
         ]);
 
-        // Check if ID number already exists
+        // Check if ID number already exists (only if provided)
         if (!empty($validated['id_number'])) {
             $existingUser = User::where('id_number', $validated['id_number'])->first();
             if ($existingUser) {
@@ -67,6 +67,47 @@ class IdReaderController extends AdminController
                 $validated['image'] = $faceImagePath;
             }
             unset($validated['front_image']); // Remove from validated data
+        }
+
+        // Set required fields for authentication (if not already set)
+        // These are required by the users table but not provided by ID card data
+        if (empty($validated['username'])) {
+            // Generate username from name (id_number is optional)
+            $username = !empty($validated['name']) ? strtolower(str_replace(' ', '', $validated['name'])) : 'user';
+            if (!empty($validated['id_number'])) {
+                $username .= '_' . $validated['id_number'];
+            } else {
+                // If no id_number, use a unique identifier
+                $username .= '_' . uniqid();
+            }
+            // Ensure uniqueness
+            $baseUsername = $username;
+            $counter = 1;
+            while (User::where('username', $username)->exists()) {
+                $username = $baseUsername . '_' . $counter;
+                $counter++;
+            }
+            $validated['username'] = $username;
+        }
+
+        if (empty($validated['email'])) {
+            // Generate a placeholder email (user will need to update it later)
+            // Use id_number if available, otherwise use a unique ID
+            $identifier = !empty($validated['id_number']) ? $validated['id_number'] : uniqid();
+            $email = 'id_' . $identifier . '@dakhiliyati.local';
+            // Ensure uniqueness
+            $baseEmail = $email;
+            $counter = 1;
+            while (User::where('email', $email)->exists()) {
+                $email = str_replace('@dakhiliyati.local', '_' . $counter . '@dakhiliyati.local', $baseEmail);
+                $counter++;
+            }
+            $validated['email'] = $email;
+        }
+
+        if (empty($validated['password'])) {
+            // Set a random password (user will need to set their own via registration)
+            $validated['password'] = \Hash::make(uniqid('temp_', true));
         }
 
         // Create user with ID data

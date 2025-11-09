@@ -40,4 +40,10 @@ return [
         'credentials_json' => env('GOOGLE_CREDENTIALS_JSON'),
     ],
 
+    'faceplusplus' => [
+        'api_key' => env('FACEPLUSPLUS_API_KEY'),
+        'api_secret' => env('FACEPLUSPLUS_API_SECRET'),
+        'api_url' => env('FACEPLUSPLUS_API_URL', 'https://api-us.faceplusplus.com/facepp/v3'),
+    ],
+
 ];

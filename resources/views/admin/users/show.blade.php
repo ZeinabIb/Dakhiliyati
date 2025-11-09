@@ -4,14 +4,216 @@
 @section('subtitle', 'View and edit citizen information')
 
 @section('content')
+<style>
+    .detail-section {
+        background: white;
+        border-radius: 12px;
+        padding: 1.5rem;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        border: 1px solid #e2e8f0;
+        margin-bottom: 1.5rem;
+    }
+    
+    .detail-section-title {
+        font-size: 1.125rem;
+        font-weight: 700;
+        color: #1a202c;
+        margin-bottom: 1.25rem;
+        padding-bottom: 0.75rem;
+        border-bottom: 2px solid #e2e8f0;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    
+    .detail-section-title svg {
+        width: 20px;
+        height: 20px;
+        color: #6366f1;
+    }
+    
+    .detail-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 1.25rem;
+    }
+    
+    .detail-item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+    
+    .detail-label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+    
+    .detail-value {
+        font-size: 0.9375rem;
+        font-weight: 500;
+        color: #1a202c;
+        padding: 0.5rem 0.75rem;
+        background: #f8fafc;
+        border-radius: 6px;
+        border: 1px solid #e2e8f0;
+    }
+    
+    .auth-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: 8px;
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+    
+    .auth-badge.active {
+        background: #d1fae5;
+        color: #065f46;
+    }
+    
+    .auth-badge.inactive {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+    
+    .auth-badge svg {
+        width: 16px;
+        height: 16px;
+    }
+    
+    .image-preview {
+        width: 120px;
+        height: 120px;
+        border-radius: 12px;
+        object-fit: cover;
+        border: 2px solid #e2e8f0;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+    
+    .image-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 1rem;
+        background: #f8fafc;
+        border-radius: 8px;
+        border: 1px solid #e2e8f0;
+    }
+    
+    .image-label {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: #475569;
+    }
+    
+    .account-status {
+        padding: 1rem;
+        border-radius: 8px;
+        margin-bottom: 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+    
+    .account-status.activated {
+        background: linear-gradient(135deg, #d1fae5, #a7f3d0);
+        border: 1px solid #10b981;
+    }
+    
+    .account-status.pending {
+        background: linear-gradient(135deg, #fee2e2, #fecaca);
+        border: 1px solid #ef4444;
+    }
+    
+    .account-status-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    
+    .account-status.activated .account-status-icon {
+        background: #10b981;
+        color: white;
+    }
+    
+    .account-status.pending .account-status-icon {
+        background: #ef4444;
+        color: white;
+    }
+    
+    .profile-header {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+        padding: 1.5rem;
+        background: linear-gradient(135deg, #6366f1, #8b5cf6);
+        border-radius: 12px;
+        color: white;
+        margin-bottom: 1.5rem;
+    }
+    
+    .profile-avatar {
+        width: 80px;
+        height: 80px;
+        border-radius: 12px;
+        object-fit: cover;
+        border: 3px solid rgba(255, 255, 255, 0.3);
+        background: rgba(255, 255, 255, 0.2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        font-weight: 700;
+        flex-shrink: 0;
+    }
+    
+    .profile-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 9px;
+    }
+    
+    .profile-info h2 {
+        font-size: 1.5rem;
+        font-weight: 700;
+        margin: 0 0 0.25rem 0;
+    }
+    
+    .profile-info p {
+        font-size: 0.875rem;
+        opacity: 0.9;
+        margin: 0;
+    }
+</style>
+
 <div style="margin-bottom: 1.5rem;">
     <a href="{{ route('admin.users.citizens') }}" class="btn btn-secondary" style="margin-bottom: 1rem;">
-        ← Back to Citizens
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width: 16px; height: 16px; display: inline-block; vertical-align: middle; margin-right: 0.5rem;">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+        </svg>
+        Back to Citizens
     </a>
     @if(request('edit'))
         <span style="display: inline-block; padding: 0.5rem 1rem; background: #fef3c7; color: #92400e; border-radius: 8px; font-size: 0.875rem; font-weight: 500; margin-left: 1rem;">Edit Mode</span>
     @endif
 </div>
+
+@php
+    $hasAuth = !empty($user->email) && !empty($user->username) && !empty($user->password) && !empty($user->face_image);
+    $initials = strtoupper(substr($user->name ?? 'N', 0, 1) . substr($user->surname ?? 'A', 0, 1));
+@endphp
 
     @if(request('edit'))
         <!-- Edit Form -->
@@ -122,107 +324,292 @@
         </form>
     @else
         <!-- View Mode -->
-        <div class="card">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Profile Header -->
+        <div class="profile-header">
+            <div class="profile-avatar">
+                @if($user->face_image && file_exists(storage_path('app/public/' . $user->face_image)))
+                    <img src="{{ asset('storage/' . $user->face_image) }}" alt="{{ $user->name }}">
+                @elseif($user->image && file_exists(storage_path('app/public/' . $user->image)))
+                    <img src="{{ asset('storage/' . $user->image) }}" alt="{{ $user->name }}">
+                @else
+                    {{ $initials }}
+                @endif
+            </div>
+            <div class="profile-info">
+                <h2>{{ $user->name ?? 'N/A' }} {{ $user->surname ?? '' }}</h2>
+                <p>ID: {{ $user->id_number ?? 'N/A' }} • Citizen #{{ $user->id }}</p>
+            </div>
+        </div>
+
+        <!-- Account Status -->
+        <div class="account-status {{ $hasAuth ? 'activated' : 'pending' }}">
+            <div class="account-status-icon">
+                @if($hasAuth)
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width: 24px; height: 24px;">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                    </svg>
+                @else
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width: 24px; height: 24px;">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    </svg>
+                @endif
+            </div>
+            <div>
+                <div style="font-weight: 700; font-size: 1rem; margin-bottom: 0.25rem;">
+                    @if($hasAuth)
+                        Account Activated
+                    @else
+                        Account Pending Setup
+                    @endif
+                </div>
+                <div style="font-size: 0.875rem; opacity: 0.9;">
+                    @if($hasAuth)
+                        All authentication credentials are set. User can log in.
+                    @else
+                        User needs to complete registration with email, username, password, and face image.
+                    @endif
+                </div>
+            </div>
+        </div>
+
+        <!-- Authentication Details -->
+        <div class="detail-section">
+            <div class="detail-section-title">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                </svg>
+                Authentication Details
+            </div>
+            <div class="detail-grid">
+                <div class="detail-item">
+                    <div class="detail-label">Email</div>
+                    <div class="detail-value">
+                        @if($user->email)
+                            {{ $user->email }}
+                        @else
+                            <span style="color: #dc2626;">Not set</span>
+                        @endif
+                    </div>
+                    <span class="auth-badge {{ !empty($user->email) ? 'active' : 'inactive' }}">
+                        @if(!empty($user->email))
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            Set
+                        @else
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                            Not Set
+                        @endif
+                    </span>
+                </div>
+                
+                <div class="detail-item">
+                    <div class="detail-label">Username</div>
+                    <div class="detail-value">
+                        @if($user->username)
+                            {{ $user->username }}
+                        @else
+                            <span style="color: #dc2626;">Not set</span>
+                        @endif
+                    </div>
+                    <span class="auth-badge {{ !empty($user->username) ? 'active' : 'inactive' }}">
+                        @if(!empty($user->username))
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            Set
+                        @else
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                            Not Set
+                        @endif
+                    </span>
+                </div>
+                
+                <div class="detail-item">
+                    <div class="detail-label">Password</div>
+                    <div class="detail-value">
+                        @if($user->password)
+                            <span style="color: #059669;">••••••••</span>
+                        @else
+                            <span style="color: #dc2626;">Not set</span>
+                        @endif
+                    </div>
+                    <span class="auth-badge {{ !empty($user->password) ? 'active' : 'inactive' }}">
+                        @if(!empty($user->password))
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            Set
+                        @else
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                            Not Set
+                        @endif
+                    </span>
+                </div>
+                
+                <div class="detail-item">
+                    <div class="detail-label">Face Image</div>
+                    <div class="detail-value">
+                        @if($user->face_image)
+                            <span style="color: #059669;">Face image registered</span>
+                        @else
+                            <span style="color: #dc2626;">Not set</span>
+                        @endif
+                    </div>
+                    <span class="auth-badge {{ !empty($user->face_image) ? 'active' : 'inactive' }}">
+                        @if(!empty($user->face_image))
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            Set
+                        @else
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                            Not Set
+                        @endif
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ID Card Information -->
+        <div class="detail-section">
+            <div class="detail-section-title">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"></path>
+                </svg>
+                ID Card Information
+            </div>
+            <div class="detail-grid">
                 <!-- Front Side Info -->
                 <div>
-                    <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-4">Front Side Information</h3>
-                    <dl class="space-y-3">
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Name (الاسم)</dt>
-                            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->name ?? 'N/A' }}</dd>
+                    <h4 style="font-size: 0.875rem; font-weight: 700; color: #475569; margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.05em;">Front Side</h4>
+                    <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                        <div class="detail-item">
+                            <div class="detail-label">Name (الاسم)</div>
+                            <div class="detail-value">{{ $user->name ?? 'N/A' }}</div>
                         </div>
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Surname (الشهرة)</dt>
-                            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->surname ?? 'N/A' }}</dd>
+                        <div class="detail-item">
+                            <div class="detail-label">Surname (الشهرة)</div>
+                            <div class="detail-value">{{ $user->surname ?? 'N/A' }}</div>
                         </div>
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Father's Name (اسم الأب)</dt>
-                            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->father_name ?? 'N/A' }}</dd>
+                        <div class="detail-item">
+                            <div class="detail-label">Father's Name (اسم الأب)</div>
+                            <div class="detail-value">{{ $user->father_name ?? 'N/A' }}</div>
                         </div>
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Mother's Name (اسم الأم)</dt>
-                            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->mother_name ?? 'N/A' }}</dd>
+                        <div class="detail-item">
+                            <div class="detail-label">Mother's Name (اسم الأم)</div>
+                            <div class="detail-value">{{ $user->mother_name ?? 'N/A' }}</div>
                         </div>
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Place of Birth (محل الولادة)</dt>
-                            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->place_of_birth ?? 'N/A' }}</dd>
+                        <div class="detail-item">
+                            <div class="detail-label">Place of Birth (محل الولادة)</div>
+                            <div class="detail-value">{{ $user->place_of_birth ?? 'N/A' }}</div>
                         </div>
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Date of Birth (تاريخ الولادة)</dt>
-                            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->date_of_birth ? $user->date_of_birth->format('Y-m-d') : 'N/A' }}</dd>
+                        <div class="detail-item">
+                            <div class="detail-label">Date of Birth (تاريخ الولادة)</div>
+                            <div class="detail-value">{{ $user->date_of_birth ? $user->date_of_birth->format('M d, Y') : 'N/A' }}</div>
                         </div>
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">ID Number (رقم الهوية)</dt>
-                            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->id_number ?? 'N/A' }}</dd>
+                        <div class="detail-item">
+                            <div class="detail-label">ID Number (رقم الهوية)</div>
+                            <div class="detail-value" style="background: #ede9fe; color: #6366f1; font-weight: 600;">{{ $user->id_number ?? 'N/A' }}</div>
                         </div>
-                    </dl>
+                    </div>
                 </div>
 
                 <!-- Back Side Info -->
                 <div>
-                    <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-4">Back Side Information</h3>
-                    <dl class="space-y-3">
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Gender (الجنس)</dt>
-                            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->gender ?? 'N/A' }}</dd>
+                    <h4 style="font-size: 0.875rem; font-weight: 700; color: #475569; margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.05em;">Back Side</h4>
+                    <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                        <div class="detail-item">
+                            <div class="detail-label">Gender (الجنس)</div>
+                            <div class="detail-value">{{ $user->gender ?? 'N/A' }}</div>
                         </div>
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Marital Status (الوضع العائلي)</dt>
-                            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->marital_status ?? 'N/A' }}</dd>
+                        <div class="detail-item">
+                            <div class="detail-label">Marital Status (الوضع العائلي)</div>
+                            <div class="detail-value">{{ $user->marital_status ?? 'N/A' }}</div>
                         </div>
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Husband's Name (اسم الزوج)</dt>
-                            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->husband_name ?? 'N/A' }}</dd>
+                        <div class="detail-item">
+                            <div class="detail-label">Husband's Name (اسم الزوج)</div>
+                            <div class="detail-value">{{ $user->husband_name ?? 'N/A' }}</div>
                         </div>
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Registration Number (رقم السجل)</dt>
-                            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->registration_number ?? 'N/A' }}</dd>
+                        <div class="detail-item">
+                            <div class="detail-label">Registration Number (رقم السجل)</div>
+                            <div class="detail-value">{{ $user->registration_number ?? 'N/A' }}</div>
                         </div>
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Neighborhood (المحلة أو القرية)</dt>
-                            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->neighborhood ?? 'N/A' }}</dd>
+                        <div class="detail-item">
+                            <div class="detail-label">Neighborhood (المحلة أو القرية)</div>
+                            <div class="detail-value">{{ $user->neighborhood ?? 'N/A' }}</div>
                         </div>
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Governorate (المحافظة)</dt>
-                            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->governorate ?? 'N/A' }}</dd>
+                        <div class="detail-item">
+                            <div class="detail-label">Governorate (المحافظة)</div>
+                            <div class="detail-value">{{ $user->governorate ?? 'N/A' }}</div>
                         </div>
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">District (القضاء)</dt>
-                            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->district ?? 'N/A' }}</dd>
+                        <div class="detail-item">
+                            <div class="detail-label">District (القضاء)</div>
+                            <div class="detail-value">{{ $user->district ?? 'N/A' }}</div>
                         </div>
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Date of Issue (تاريخ الإصدار)</dt>
-                            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->date_of_issue ? $user->date_of_issue->format('Y-m-d') : 'N/A' }}</dd>
+                        <div class="detail-item">
+                            <div class="detail-label">Date of Issue (تاريخ الإصدار)</div>
+                            <div class="detail-value">{{ $user->date_of_issue ? $user->date_of_issue->format('M d, Y') : 'N/A' }}</div>
                         </div>
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Blood Type (فئة الدم)</dt>
-                            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->blood_type ?? 'N/A' }}</dd>
+                        <div class="detail-item">
+                            <div class="detail-label">Blood Type (فئة الدم)</div>
+                            <div class="detail-value">{{ $user->blood_type ?? 'N/A' }}</div>
                         </div>
-                    </dl>
+                    </div>
                 </div>
             </div>
+        </div>
 
-            @if($user->image)
-                <div class="mt-6">
-                    <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-4">Face Image</h3>
-                    <img src="{{ asset('storage/' . $user->image) }}" alt="Face" class="w-32 h-32 object-cover rounded-lg" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
-                    <p style="display:none;" class="text-sm text-gray-500">Image not found</p>
-                </div>
-            @else
-                <div class="mt-6">
-                    <p class="text-sm text-gray-500 dark:text-gray-400">No face image extracted</p>
-                </div>
-            @endif
-
-            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #e2e8f0;">
-                <a href="{{ route('admin.users.citizens') }}" class="btn btn-secondary">
-                    Back
-                </a>
-                <a href="{{ route('admin.users.citizens.show', $user) }}?edit=1" class="btn btn-primary">
-                    Edit
-                </a>
+        <!-- Images Section -->
+        <div class="detail-section">
+            <div class="detail-section-title">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                </svg>
+                Images
             </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem;">
+                @if($user->face_image && file_exists(storage_path('app/public/' . $user->face_image)))
+                    <div class="image-container">
+                        <img src="{{ asset('storage/' . $user->face_image) }}" alt="Face Image" class="image-preview" onerror="this.style.display='none';">
+                        <div class="image-label">Face Image (Login)</div>
+                    </div>
+                @endif
+                
+                @if($user->image && file_exists(storage_path('app/public/' . $user->image)))
+                    <div class="image-container">
+                        <img src="{{ asset('storage/' . $user->image) }}" alt="ID Card Image" class="image-preview" onerror="this.style.display='none';">
+                        <div class="image-label">ID Card Image</div>
+                    </div>
+                @endif
+                
+                @if(empty($user->face_image) && empty($user->image))
+                    <div style="padding: 2rem; text-align: center; color: #64748b;">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width: 48px; height: 48px; margin: 0 auto 0.5rem; opacity: 0.5;">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                        <p style="font-size: 0.875rem;">No images available</p>
+                    </div>
+                @endif
+            </div>
+        </div>
+
+        <!-- Actions -->
+        <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #e2e8f0;">
+            <a href="{{ route('admin.users.citizens') }}" class="btn btn-secondary">
+                Back
+            </a>
+            <a href="{{ route('admin.users.citizens.show', $user) }}?edit=1" class="btn btn-primary">
+                Edit
+            </a>
         </div>
     @endif
 </div>

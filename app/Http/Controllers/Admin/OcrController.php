@@ -282,22 +282,47 @@ class OcrController extends AdminController
      */
     private function getCredentials()
     {
-        // Option 1: Credentials file path
+        // Option 1: Credentials file path from config
         if ($credentialsPath = config('services.google.credentials_path')) {
+            // Normalize path (handle Windows backslashes)
+            $credentialsPath = str_replace(['\\', '/'], DIRECTORY_SEPARATOR, $credentialsPath);
+            // Remove quotes if present
+            $credentialsPath = trim($credentialsPath, '"\'');
+            
             if (file_exists($credentialsPath)) {
-                return json_decode(file_get_contents($credentialsPath), true);
+                $content = file_get_contents($credentialsPath);
+                if ($content) {
+                    $decoded = json_decode($content, true);
+                    if ($decoded) {
+                        return $decoded;
+                    }
+                }
             }
         }
 
         // Option 2: Credentials JSON string
         if ($credentialsJson = config('services.google.credentials_json')) {
-            return json_decode($credentialsJson, true);
+            $decoded = json_decode($credentialsJson, true);
+            if ($decoded) {
+                return $decoded;
+            }
         }
 
-        // Option 3: Environment variable path
+        // Option 3: Environment variable path (direct from .env)
         if ($envPath = env('GOOGLE_APPLICATION_CREDENTIALS')) {
+            // Normalize path (handle Windows backslashes)
+            $envPath = str_replace(['\\', '/'], DIRECTORY_SEPARATOR, $envPath);
+            // Remove quotes if present
+            $envPath = trim($envPath, '"\'');
+            
             if (file_exists($envPath)) {
-                return json_decode(file_get_contents($envPath), true);
+                $content = file_get_contents($envPath);
+                if ($content) {
+                    $decoded = json_decode($content, true);
+                    if ($decoded) {
+                        return $decoded;
+                    }
+                }
             }
         }
 

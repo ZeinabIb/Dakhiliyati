@@ -528,12 +528,35 @@
                 </svg>
                 <input type="text" class="search-input" placeholder="Search anything in Dakhiliyati...">
             </div>
-            <div class="user-menu" style="margin-left: auto;">
-                <div class="user-avatar">U</div>
-                <div>
-                    <div style="font-weight: 600; font-size: 0.875rem;">User Name</div>
-                    <div style="font-size: 0.75rem; color: #64748b;">Citizen</div>
-                </div>
+            <div class="user-menu" style="margin-left: auto; display: flex; align-items: center; gap: 1rem;">
+                @auth
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <div class="user-avatar">{{ strtoupper(substr(auth()->user()->name ?? auth()->user()->username ?? 'U', 0, 1)) }}</div>
+                        <div>
+                            <div style="font-weight: 600; font-size: 0.875rem;">{{ auth()->user()->name ?? auth()->user()->username }}</div>
+                            <div style="font-size: 0.75rem; color: #64748b;">
+                                @if(auth()->user()->roles->isNotEmpty())
+                                    {{ auth()->user()->roles->first()->name }}
+                                @else
+                                    Citizen
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                    <form action="{{ route('auth.logout') }}" method="POST" style="margin: 0;">
+                        @csrf
+                        <button type="submit" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.75rem;">
+                            Logout
+                        </button>
+                    </form>
+                @else
+                    <a href="{{ route('login') }}" class="btn btn-primary" style="padding: 0.5rem 1rem; font-size: 0.75rem;">
+                        Login
+                    </a>
+                    <a href="{{ route('auth.register') }}" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.75rem;">
+                        Register
+                    </a>
+                @endauth
             </div>
         </div>
 

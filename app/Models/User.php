@@ -23,6 +23,7 @@ class User extends Authenticatable
         'username',
         'password',
         'image',
+        'face_image', // Face image for authentication
         // ID Card fields
         'surname',
         'father_name',
@@ -91,5 +92,50 @@ class User extends Authenticatable
     public function hasAnyRole(array $roles)
     {
         return $this->roles->whereIn('slug', $roles)->isNotEmpty();
+    }
+
+    /**
+     * Get all document requests for this user.
+     */
+    public function documentRequests()
+    {
+        return $this->hasMany(DocumentRequest::class);
+    }
+
+    /**
+     * Get the next request number for a specific template.
+     */
+    public function getNextRequestNumber($templateId)
+    {
+        $lastRequest = $this->documentRequests()
+            ->where('document_template_id', $templateId)
+            ->orderBy('request_number', 'desc')
+            ->first();
+        
+        return $lastRequest ? $lastRequest->request_number + 1 : 1;
+    }
+
+    /**
+     * Get all criminal records for this user.
+     */
+    public function criminalRecords()
+    {
+        return $this->hasMany(CriminalRecord::class);
+    }
+
+    /**
+     * Get the card for this user.
+     */
+    public function card()
+    {
+        return $this->hasOne(Card::class);
+    }
+
+    /**
+     * Get all face images for this user (multiple angles).
+     */
+    public function faceImages()
+    {
+        return $this->hasMany(UserFaceImage::class);
     }
 }
