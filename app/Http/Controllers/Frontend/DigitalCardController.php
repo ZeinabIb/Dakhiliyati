@@ -16,7 +16,12 @@ class DigitalCardController extends FrontendController
         $user = Auth::user();
         $card = $user->card;
         
-        return view('frontend.digital-card.request', compact('card'));
+        // If user has a card, show management options instead of request form
+        if ($card) {
+            return view('frontend.digital-card.request', compact('user', 'card'));
+        }
+        
+        return view('frontend.digital-card.request', compact('user'));
     }
 
     /**
@@ -29,29 +34,46 @@ class DigitalCardController extends FrontendController
         // Check if user already has a card
         $existingCard = $user->card;
         if ($existingCard) {
-            return redirect()->route('frontend.digital-card.request')
-                ->with('error', 'You already have a card.');
+            return redirect()->route('frontend.digital-card.show')
+                ->with('info', 'You already have a digital card.');
         }
 
         $validated = $request->validate([
-            'date_of_request' => 'required|date',
-            'end_date' => 'required|date|after:date_of_request',
+            'pickup_option' => 'required|in:appointment,anytime',
+            'appointment_date' => 'required_if:pickup_option,appointment|nullable|date|after:today',
+            'appointment_time' => 'required_if:pickup_option,appointment|nullable|string',
         ]);
 
-        // Generate card number
+        // Generate card number (16 digits formatted)
         $cardNumber = Card::generateCardNumber();
+        
+        // Generate CVV (3 digits)
+        $cvv = Card::generateCVV();
 
-        // Create card with default amount of 0
+        // Set default dates (card valid for 1 year from request)
+        $dateOfRequest = now();
+        $endDate = now()->addYear();
+
+        // Create card immediately (card is given directly)
         $card = Card::create([
             'user_id' => $user->id,
             'card_number' => $cardNumber,
-            'amount' => 0.00,
-            'date_of_request' => $validated['date_of_request'],
-            'end_date' => $validated['end_date'],
+            'amount' => 0.00, // Initial balance is 0
+            'date_of_request' => $dateOfRequest,
+            'end_date' => $endDate,
+            'cvv' => $cvv,
         ]);
 
-        return redirect()->route('frontend.digital-card.request')
-            ->with('success', 'Card request submitted successfully. Your card number is: ' . $cardNumber);
+        // Redirect to show card details immediately
+        if ($validated['pickup_option'] === 'appointment' && isset($validated['appointment_date'])) {
+            $appointmentDate = date('M d, Y', strtotime($validated['appointment_date']));
+            $appointmentTime = $validated['appointment_time'] ?? 'TBD';
+            return redirect()->route('frontend.digital-card.show')
+                ->with('success', "Your digital card has been created! Your appointment is scheduled for {$appointmentDate} at {$appointmentTime}. You can pick up your physical card at that time.");
+        } else {
+            return redirect()->route('frontend.digital-card.show')
+                ->with('success', 'Your digital card has been created! You can pick up your physical card anytime during business hours (wait in line).');
+        }
     }
 
     /**
@@ -68,6 +90,52 @@ class DigitalCardController extends FrontendController
         }
 
         return view('frontend.digital-card.show', compact('card'));
+    }
+
+    /**
+     * Freeze the card.
+     */
+    public function freeze()
+    {
+        $user = Auth::user();
+        $card = $user->card;
+
+        if (!$card) {
+            return back()->withErrors(['error' => 'You do not have a card.']);
+        }
+
+        if ($card->isFrozen()) {
+            return back()->with('info', 'Card is already frozen.');
+        }
+
+        if ($card->freeze()) {
+            return back()->with('success', 'Card has been frozen successfully.');
+        }
+
+        return back()->withErrors(['error' => 'Failed to freeze card.']);
+    }
+
+    /**
+     * Unfreeze the card.
+     */
+    public function unfreeze()
+    {
+        $user = Auth::user();
+        $card = $user->card;
+
+        if (!$card) {
+            return back()->withErrors(['error' => 'You do not have a card.']);
+        }
+
+        if ($card->isActive()) {
+            return back()->with('info', 'Card is already active.');
+        }
+
+        if ($card->unfreeze()) {
+            return back()->with('success', 'Card has been unfrozen successfully.');
+        }
+
+        return back()->withErrors(['error' => 'Failed to unfreeze card.']);
     }
 }
 

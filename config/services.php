@@ -46,4 +46,8 @@ return [
         'api_url' => env('FACEPLUSPLUS_API_URL', 'https://api-us.faceplusplus.com/facepp/v3'),
     ],
 
+    'photo_verification' => [
+        'endpoint' => env('PHOTO_VERIFICATION_ENDPOINT', 'http://localhost:5000/api/verify-face'),
+    ],
+
 ];

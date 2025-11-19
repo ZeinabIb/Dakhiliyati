@@ -28,6 +28,14 @@ class PaymentService
             ];
         }
 
+        // Check if card is frozen
+        if ($card->isFrozen()) {
+            return [
+                'success' => false,
+                'message' => 'Card is frozen. Please unfreeze your card to make payments.',
+            ];
+        }
+
         // Check if card is expired
         if ($card->isExpired()) {
             return [
@@ -98,6 +106,13 @@ class PaymentService
             return [
                 'can_pay' => false,
                 'message' => 'User does not have a card.',
+            ];
+        }
+
+        if ($card->isFrozen()) {
+            return [
+                'can_pay' => false,
+                'message' => 'Card is frozen. Please unfreeze your card to make payments.',
             ];
         }
 

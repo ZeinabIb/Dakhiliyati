@@ -4,23 +4,39 @@
 
 @section('content')
 <!-- Digital Card -->
+@if($card)
 <div class="digital-card">
     <div class="card-header">
         <div class="card-logo">Dakhiliyati</div>
         <div class="card-chip"></div>
     </div>
-    <div class="card-number">1234 5678 9012 3456</div>
-    <div class="card-info">
+    <div class="card-number">{{ $card->card_number }}</div>
+    <div class="card-info" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;">
         <div class="card-info-item">
             <div class="card-label">Card Holder</div>
-            <div class="card-value">Your Name</div>
+            <div class="card-value">{{ auth()->user()->name ?? auth()->user()->username }}</div>
+        </div>
+        <div class="card-info-item">
+            <div class="card-label">Balance</div>
+            <div class="card-value">${{ number_format($card->amount, 2) }}</div>
         </div>
         <div class="card-info-item">
             <div class="card-label">Expiry Date</div>
-            <div class="card-value">12/25</div>
+            <div class="card-value">{{ $card->end_date ? $card->end_date->format('m/y') : 'N/A' }}</div>
         </div>
     </div>
 </div>
+@else
+<div class="card" style="background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%); color: white; margin-bottom: 2rem;">
+    <div style="text-align: center; padding: 2rem;">
+        <div style="font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem;">No Digital Card</div>
+        <div style="opacity: 0.9; margin-bottom: 1.5rem;">Request a digital card to access services</div>
+        <a href="{{ route('frontend.digital-card.request') }}" class="btn" style="background: white; color: #f59e0b; padding: 0.75rem 1.5rem; border-radius: 8px; text-decoration: none; font-weight: 600; display: inline-block;">
+            Request Card
+        </a>
+    </div>
+</div>
+@endif
 
 <!-- Quick Actions -->
 <div class="card">
@@ -41,6 +57,14 @@
                 </svg>
             </div>
             <div class="action-label">Request Document</div>
+        </a>
+        <a href="{{ route('frontend.documents.criminal-record') }}" class="action-btn">
+            <div class="action-icon">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width: 24px; height: 24px;">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414A1 1 0 0119 7.414V19a2 2 0 01-2 2z"></path>
+                </svg>
+            </div>
+            <div class="action-label">سجل عدلي</div>
         </a>
         <a href="{{ route('frontend.documents.history') }}" class="action-btn">
             <div class="action-icon">
@@ -72,9 +96,45 @@
 <!-- Recent Activity -->
 <div class="card">
     <div class="card-title">Recent Activity</div>
-    <div style="color: #64748b; text-align: center; padding: 2rem;">
-        No recent activity
-    </div>
+    @if(isset($recentRequests) && $recentRequests->count() > 0)
+        <div style="display: flex; flex-direction: column; gap: 1rem;">
+            @foreach($recentRequests as $request)
+                <div style="display: flex; align-items: start; gap: 1rem; padding: 1rem; background: #f8fafc; border-radius: 8px; border-left: 4px solid #6366f1;">
+                    <div style="flex: 1;">
+                        <div style="font-weight: 600; color: #1a202c; margin-bottom: 0.25rem;">
+                            You submitted a request to have {{ $request->template->name ?? 'a document' }}
+                        </div>
+                        <div style="font-size: 0.875rem; color: #64748b; margin-bottom: 0.5rem;">
+                            Process Code: <span style="font-family: monospace; font-weight: 600; color: #6366f1;">{{ $request->process_code ?? 'N/A' }}</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 1rem; font-size: 0.875rem; color: #64748b;">
+                            <span>
+                                @if($request->status === 'pending')
+                                    <span style="color: #f59e0b;">⏳ Pending</span>
+                                @elseif($request->status === 'completed')
+                                    <span style="color: #10b981;">✓ Completed</span>
+                                @elseif($request->status === 'rejected')
+                                    <span style="color: #ef4444;">✗ Rejected</span>
+                                @else
+                                    <span style="color: #6366f1;">🔄 {{ ucfirst(str_replace('_', ' ', $request->status)) }}</span>
+                                @endif
+                            </span>
+                            <span>•</span>
+                            <span>{{ $request->created_at->diffForHumans() }}</span>
+                        </div>
+                    </div>
+                    <a href="{{ route('frontend.documents.show', $request) }}" style="color: #6366f1; text-decoration: none; font-size: 0.875rem; font-weight: 600;">
+                        View →
+                    </a>
+                </div>
+            @endforeach
+        </div>
+    @else
+        <div style="color: #64748b; text-align: center; padding: 2rem;">
+            No recent activity
+        </div>
+    @endif
 </div>
 @endsection
+
 

@@ -3,6 +3,20 @@
 @section('title', 'Request Document')
 
 @section('content')
+<div class="card" style="margin-bottom: 2rem;">
+    <div class="card-title">Available Services</div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem;">
+        <a href="{{ route('frontend.documents.criminal-record') }}" style="background: #f8fafc; border: 2px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; text-decoration: none; color: inherit; transition: all 0.2s;">
+            <div style="font-weight: 700; font-size: 1.125rem; margin-bottom: 0.5rem; color: #1a202c;">استخراج سجل عدلي</div>
+            <div style="color: #64748b; font-size: 0.875rem; margin-bottom: 0.75rem;">Criminal Record Certificate</div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-weight: 600; color: #6366f1;">Fee: $15.00</span>
+                <span style="color: #64748b; font-size: 0.875rem;">→</span>
+            </div>
+        </a>
+    </div>
+</div>
+
 <div class="card">
     <div class="card-title">Request a Document</div>
     <form method="POST" action="{{ route('frontend.documents.store') }}">

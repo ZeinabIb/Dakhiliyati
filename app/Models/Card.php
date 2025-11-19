@@ -13,6 +13,8 @@ class Card extends Model
         'amount',
         'date_of_request',
         'end_date',
+        'cvv',
+        'status',
     ];
 
     protected $casts = [
@@ -30,15 +32,42 @@ class Card extends Model
     }
 
     /**
-     * Generate a unique card number.
+     * Generate a unique 16-digit card number (formatted as XXXX XXXX XXXX XXXX).
      */
     public static function generateCardNumber(): string
     {
         do {
-            $cardNumber = 'CARD-' . str_pad(rand(0, 999999), 6, '0', STR_PAD_LEFT);
-        } while (self::where('card_number', $cardNumber)->exists());
+            // Generate 16-digit card number
+            $cardNumber = str_pad(rand(0, 9999999999999999), 16, '0', STR_PAD_LEFT);
+            // Format as XXXX XXXX XXXX XXXX
+            $formattedNumber = substr($cardNumber, 0, 4) . ' ' . substr($cardNumber, 4, 4) . ' ' . substr($cardNumber, 8, 4) . ' ' . substr($cardNumber, 12, 4);
+        } while (self::where('card_number', $formattedNumber)->exists());
 
-        return $cardNumber;
+        return $formattedNumber;
+    }
+
+    /**
+     * Generate a 3-digit CVV.
+     */
+    public static function generateCVV(): string
+    {
+        return str_pad(rand(0, 999), 3, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Get card expiry month (from end_date).
+     */
+    public function getExpiryMonth(): string
+    {
+        return $this->end_date ? str_pad($this->end_date->format('m'), 2, '0', STR_PAD_LEFT) : '00';
+    }
+
+    /**
+     * Get card expiry year (2-digit from end_date).
+     */
+    public function getExpiryYear(): string
+    {
+        return $this->end_date ? $this->end_date->format('y') : '00';
     }
 
     /**
@@ -75,6 +104,49 @@ class Card extends Model
     public function add(float $amount): bool
     {
         $this->amount += $amount;
+        return $this->save();
+    }
+
+    /**
+     * Check if the card is frozen.
+     */
+    public function isFrozen(): bool
+    {
+        return $this->status === 'frozen';
+    }
+
+    /**
+     * Check if the card is active.
+     */
+    public function isActive(): bool
+    {
+        return $this->status === 'active';
+    }
+
+    /**
+     * Freeze the card.
+     */
+    public function freeze(): bool
+    {
+        $this->status = 'frozen';
+        return $this->save();
+    }
+
+    /**
+     * Unfreeze the card.
+     */
+    public function unfreeze(): bool
+    {
+        $this->status = 'active';
+        return $this->save();
+    }
+
+    /**
+     * Cancel the card.
+     */
+    public function cancel(): bool
+    {
+        $this->status = 'cancelled';
         return $this->save();
     }
 }

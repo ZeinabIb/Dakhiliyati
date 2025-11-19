@@ -15,14 +15,24 @@ class RoleSeeder extends Seeder
     {
         $roles = [
             [
-                'name' => 'MOI',
-                'slug' => 'moi',
-                'description' => 'Ministry of Interior - Government officials who manage and process citizen documents',
+                'name' => 'Mayor',
+                'slug' => 'mayor',
+                'description' => 'Mayors who can approve and manage documents in their jurisdiction',
             ],
             [
-                'name' => 'Citizen',
-                'slug' => 'citizen',
-                'description' => 'Regular citizens who can request documents and access their personal information',
+                'name' => 'Mukhtar',
+                'slug' => 'mukhtar',
+                'description' => 'Mukhtars who can process and verify local documents',
+            ],
+            [
+                'name' => 'MOI User',
+                'slug' => 'moi-user',
+                'description' => 'Ministry of Interior users who manage and process citizen documents',
+            ],
+            [
+                'name' => 'Super Admin',
+                'slug' => 'super-admin',
+                'description' => 'Super administrators with full system access and control',
             ],
             [
                 'name' => 'Admin',
@@ -30,9 +40,9 @@ class RoleSeeder extends Seeder
                 'description' => 'Administrators who can manage users, documents, and system settings',
             ],
             [
-                'name' => 'Super Admin',
-                'slug' => 'super-admin',
-                'description' => 'Super administrators with full system access and control',
+                'name' => 'Citizen',
+                'slug' => 'citizen',
+                'description' => 'Regular citizens who can request documents and access their personal information',
             ],
         ];
 

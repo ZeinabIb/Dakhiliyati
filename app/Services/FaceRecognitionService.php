@@ -397,7 +397,18 @@ class FaceRecognitionService
                 return false;
             }
 
-            // Save the captured face directly (no face detection needed)
+            // CRITICAL SECURITY: First verify the uploaded image contains a FACE
+            Log::info('Checking if uploaded image contains a face...');
+            $hasFace = $this->detectFaceInBase64($capturedFaceBase64);
+            
+            if (!$hasFace) {
+                Log::error('SECURITY ALERT: Uploaded image does not contain a detectable face - REJECTING');
+                return false;
+            }
+            
+            Log::info('Face detected in uploaded image - proceeding with verification');
+            
+            // Save the captured face directly
             Log::info('Saving captured face image...');
             $tempFacePath = $this->saveFaceImageDirectly($capturedFaceBase64);
             
@@ -449,27 +460,13 @@ class FaceRecognitionService
                     }
                 }
                 
-                // PRIORITY 3: Only use fallback methods if NO API is available (last resort)
+                // SECURITY: NO FALLBACK METHODS - Generic image comparison is NOT secure
+                // Only use face-specific APIs (Face++, Google Vision)
+                // If no API is available, we MUST reject for security
                 if ($similarity < 0.5) {
-                    Log::warning('SECURITY WARNING: Using fallback comparison methods (no API available)');
-                    
-                    // Try histogram comparison first (better for faces)
-                    $histSimilarity = $this->compareImagesByHistogram($storedFacePath, $tempFacePath);
-                    
-                    // Also try hash comparison
-                    $hashSimilarity = $this->compareImagesByHash($storedFacePath, $tempFacePath);
-                    
-                    // CRITICAL: Require BOTH methods to show VERY HIGH similarity (90%+)
-                    // This prevents false positives from different people
-                    if ($histSimilarity >= 0.90 && $hashSimilarity >= 0.90) {
-                        // Use the LOWER of the two scores for maximum security
-                        $similarity = min($histSimilarity, $hashSimilarity);
-                        Log::warning('Fallback comparison - Histogram: ' . $histSimilarity . ', Hash: ' . $hashSimilarity . ', Using MIN: ' . $similarity);
-                    } else {
-                        // If either method shows low similarity, reject
-                        $similarity = 0.0;
-                        Log::warning('Fallback comparison REJECTED - Histogram: ' . $histSimilarity . ', Hash: ' . $hashSimilarity . ' (both must be >= 0.90)');
-                    }
+                    Log::error('SECURITY ALERT: No face recognition API available - Cannot verify face securely');
+                    Log::error('Face++ and Google Vision both failed or unavailable - REJECTING for security');
+                    $similarity = 0.0; // Explicitly set to 0 to ensure rejection
                 }
 
                 // Track the best match
@@ -525,7 +522,105 @@ class FaceRecognitionService
     }
 
     /**
+     * Detect if a base64 image contains a face
+     * CRITICAL SECURITY: Must verify face exists before comparison
+     * 
+     * @param string $base64Image Base64 encoded image
+     * @return bool True if face detected, false otherwise
+     */
+    private function detectFaceInBase64(string $base64Image): bool
+    {
+        try {
+            // Try Face++ first (best for face detection)
+            $apiKey = config('services.faceplusplus.api_key');
+            $apiSecret = config('services.faceplusplus.api_secret');
+            $apiUrl = config('services.faceplusplus.api_url', 'https://api-us.faceplusplus.com/facepp/v3');
+            
+            if ($apiKey && $apiSecret) {
+                // Decode base64
+                $imageData = base64_decode(preg_replace('#^data:image/\w+;base64,#i', '', $base64Image));
+                if (!$imageData) {
+                    return false;
+                }
+                
+                // Save temporarily
+                $tempPath = storage_path('app/temp_face_check_' . uniqid() . '.jpg');
+                file_put_contents($tempPath, $imageData);
+                
+                try {
+                    $faceToken = $this->detectFaceWithFacePlusPlus($tempPath, $apiKey, $apiSecret, $apiUrl);
+                    unlink($tempPath);
+                    
+                    if ($faceToken) {
+                        Log::info('Face++ detected face in uploaded image');
+                        return true;
+                    }
+                } catch (\Exception $e) {
+                    if (file_exists($tempPath)) {
+                        unlink($tempPath);
+                    }
+                    Log::warning('Face++ face detection failed: ' . $e->getMessage());
+                }
+            }
+            
+            // Try Google Cloud Vision as fallback
+            $credentials = $this->getCredentials();
+            if ($credentials) {
+                try {
+                    $imageAnnotator = new ImageAnnotatorClient([
+                        'credentials' => $credentials
+                    ]);
+                    
+                    $imageData = base64_decode(preg_replace('#^data:image/\w+;base64,#i', '', $base64Image));
+                    if (!$imageData) {
+                        return false;
+                    }
+                    
+                    $image = new Image();
+                    $image->setContent($imageData);
+                    
+                    $feature = new Feature();
+                    $feature->setType(Type::FACE_DETECTION);
+                    
+                    $annotateRequest = new AnnotateImageRequest();
+                    $annotateRequest->setImage($image);
+                    $annotateRequest->setFeatures([$feature]);
+                    
+                    $batchRequest = new BatchAnnotateImagesRequest();
+                    $batchRequest->setRequests([$annotateRequest]);
+                    
+                    $response = $imageAnnotator->batchAnnotateImages($batchRequest);
+                    $responses = $response->getResponses();
+                    
+                    $imageAnnotator->close();
+                    
+                    if ($responses && count($responses) > 0) {
+                        $firstResponse = $responses[0];
+                        $faces = $firstResponse->getFaceAnnotations();
+                        
+                        if ($faces && count($faces) > 0) {
+                            Log::info('Google Vision detected face in uploaded image');
+                            return true;
+                        }
+                    }
+                } catch (\Exception $e) {
+                    Log::warning('Google Vision face detection failed: ' . $e->getMessage());
+                }
+            }
+            
+            // If no API is available, we cannot verify face exists - REJECT for security
+            Log::error('SECURITY ALERT: No face detection API available - Cannot verify if image contains a face');
+            return false;
+            
+        } catch (\Exception $e) {
+            Log::error('Face detection error: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
      * Compare two images using perceptual hashing (simpler, more reliable)
+     * NOTE: This method is NOT used for face verification anymore - kept for reference only
      * 
      * @param string $image1Path Path to first image
      * @param string $image2Path Path to second image

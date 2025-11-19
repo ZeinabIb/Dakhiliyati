@@ -27,7 +27,10 @@ Route::middleware('auth')->group(function () {
     // Documents
     Route::get('/documents/request', [App\Http\Controllers\Frontend\DocumentController::class, 'request'])->name('frontend.documents.request');
     Route::post('/documents/request', [App\Http\Controllers\Frontend\DocumentController::class, 'store'])->name('frontend.documents.store');
+    Route::get('/documents/criminal-record', [App\Http\Controllers\Frontend\DocumentController::class, 'requestCriminalRecord'])->name('frontend.documents.criminal-record');
+    Route::post('/documents/criminal-record', [App\Http\Controllers\Frontend\DocumentController::class, 'storeCriminalRecord'])->name('frontend.documents.criminal-record.store');
     Route::get('/documents/history', [App\Http\Controllers\Frontend\DocumentController::class, 'history'])->name('frontend.documents.history');
+    Route::get('/documents/{documentRequest}', [App\Http\Controllers\Frontend\DocumentController::class, 'show'])->name('frontend.documents.show');
 
     // Appointments
     Route::get('/appointments', [App\Http\Controllers\Frontend\AppointmentController::class, 'index'])->name('frontend.appointments.index');
@@ -38,4 +41,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/digital-card/request', [App\Http\Controllers\Frontend\DigitalCardController::class, 'request'])->name('frontend.digital-card.request');
     Route::post('/digital-card/request', [App\Http\Controllers\Frontend\DigitalCardController::class, 'store'])->name('frontend.digital-card.store');
     Route::get('/digital-card/show', [App\Http\Controllers\Frontend\DigitalCardController::class, 'show'])->name('frontend.digital-card.show');
+    Route::post('/digital-card/freeze', [App\Http\Controllers\Frontend\DigitalCardController::class, 'freeze'])->name('frontend.digital-card.freeze');
+    Route::post('/digital-card/unfreeze', [App\Http\Controllers\Frontend\DigitalCardController::class, 'unfreeze'])->name('frontend.digital-card.unfreeze');
 });

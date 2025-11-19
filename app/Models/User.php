@@ -40,6 +40,13 @@ class User extends Authenticatable
         'district',
         'date_of_issue',
         'blood_type',
+        // Residence fields
+        'place_of_residence',
+        'street',
+        'building',
+        'city',
+        'country',
+        'profile_photo',
     ];
 
     /**
