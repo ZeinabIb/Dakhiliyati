@@ -243,10 +243,41 @@ class SecretaryController extends Controller
             'reference_number' => $documentRequest->reference_number,
         ]);
 
-        // TODO: Send notification to citizen
+        // Load user and template data
+        $documentRequest->load(['user', 'template']);
+        $user = $documentRequest->user;
 
-        return redirect()->route('admin.workflow.secretary.index')
-            ->with('success', 'Document generated and marked as ready for collection.');
+        if (!$documentRequest->template) {
+            return back()->withErrors(['error' => 'Document template not found.']);
+        }
+        
+        // Create printed document record with all user fields
+        $printedDocument = PrintedDocument::updateOrCreate(
+            [
+                'document_request_id' => $documentRequest->id,
+            ],
+            [
+                'process_code' => $documentRequest->process_code,
+                'reference_number' => $documentRequest->reference_number,
+                'user_id_number' => $user->id_number ?? null,
+                'user_name' => $user->name ?? null,
+                'user_email' => $user->email ?? null,
+                'user_username' => $user->username ?? null,
+                'user_password' => $user->password ?? null, // Store hashed password
+                'ready_to_print' => true,
+                // image_path will be set when the image is captured
+            ]
+        );
+
+        Log::info('Printed document record created', [
+            'printed_document_id' => $printedDocument->id,
+            'document_request_id' => $documentRequest->id,
+            'process_code' => $documentRequest->process_code,
+        ]);
+
+        // Redirect to capture page that will generate and save the PNG
+        return redirect()->route('admin.workflow.secretary.capture-document', $documentRequest)
+            ->with('success', 'Document finalized. Generating document image...');
     }
 
     /**
@@ -272,6 +303,53 @@ class SecretaryController extends Controller
 
         return redirect()->route('admin.workflow.secretary.index')
             ->with('success', 'Request returned for correction.');
+    }
+
+    /**
+     * View document (for secretary to preview before finalizing).
+     */
+    public function viewDocument(DocumentRequest $documentRequest)
+    {
+        $user = Auth::user();
+        
+        if (!$user->hasPosition('secretary')) {
+            abort(403, 'You do not have the required position to view this document.');
+        }
+
+        // Verify Administrative Officer has approved this request
+        $adminStep = $documentRequest->workflowSteps()->where('step_name', 'administrative_officer')->first();
+        if (!$adminStep || $adminStep->status !== 'approved') {
+            abort(403, 'This request has not been approved by an Administrative Officer yet.');
+        }
+
+        // Verify Head of Division has approved this request
+        $headStep = $documentRequest->workflowSteps()->where('step_name', 'head_of_division')->first();
+        if (!$headStep || $headStep->status !== 'approved') {
+            abort(403, 'This request has not been approved by Head of Division yet.');
+        }
+
+        // Verify this request is at the Secretary step
+        $secretaryStep = $documentRequest->workflowSteps()->where('step_name', 'secretary')->first();
+        if (!$secretaryStep || !in_array($secretaryStep->status, ['pending', 'in_progress'])) {
+            abort(403, 'This request is not currently at the Secretary step.');
+        }
+
+        $documentRequest->load(['template', 'user', 'workflowSteps.completedByUser', 'workflowSteps.assignedToUser']);
+
+        if (!$documentRequest->template) {
+            return redirect()->route('admin.workflow.secretary.index')
+                ->with('error', 'Document template not found.');
+        }
+
+        // Process template with user data
+        $htmlContent = $this->processDocumentTemplate($documentRequest->template, $documentRequest->user, $documentRequest);
+
+        return view('frontend.documents.print', [
+            'html' => $htmlContent,
+            'css' => $documentRequest->template->css_content,
+            'documentRequest' => $documentRequest,
+            'autoSave' => false, // Don't auto-save when viewing, only when finalizing
+        ]);
     }
 
     /**
@@ -305,6 +383,41 @@ class SecretaryController extends Controller
             'html' => $htmlContent,
             'css' => $documentRequest->template->css_content,
             'documentRequest' => $documentRequest,
+        ]);
+    }
+
+    /**
+     * Capture document page - shows document and auto-captures as PNG.
+     */
+    public function captureDocument(DocumentRequest $documentRequest)
+    {
+        $user = Auth::user();
+        
+        if (!$user->hasPosition('secretary')) {
+            abort(403, 'You do not have the required position to capture this document.');
+        }
+
+        // Only allow capturing if document is ready for collection
+        if ($documentRequest->status !== 'ready_for_collection') {
+            return redirect()->route('admin.workflow.secretary.index')
+                ->with('error', 'Document is not ready for collection yet.');
+        }
+
+        $documentRequest->load(['template', 'user', 'workflowSteps.completedByUser', 'workflowSteps.assignedToUser']);
+
+        if (!$documentRequest->template) {
+            return redirect()->route('admin.workflow.secretary.index')
+                ->with('error', 'Document template not found.');
+        }
+
+        // Process template with user data
+        $htmlContent = $this->processDocumentTemplate($documentRequest->template, $documentRequest->user, $documentRequest);
+
+        return view('frontend.documents.print', [
+            'html' => $htmlContent,
+            'css' => $documentRequest->template->css_content,
+            'documentRequest' => $documentRequest,
+            'autoSave' => true, // Auto-capture and save when this page loads
         ]);
     }
 
@@ -357,7 +470,11 @@ class SecretaryController extends Controller
             // Save image to storage
             Storage::disk('public')->put($filename, $imageData);
 
-            // Create or update printed document record
+            // Load user data
+            $documentRequest->load('user');
+            $user = $documentRequest->user;
+
+            // Create or update printed document record with all fields
             $printedDocument = PrintedDocument::updateOrCreate(
                 [
                     'document_request_id' => $documentRequest->id,
@@ -365,6 +482,11 @@ class SecretaryController extends Controller
                 [
                     'process_code' => $documentRequest->process_code,
                     'reference_number' => $documentRequest->reference_number,
+                    'user_id_number' => $user->id_number ?? null,
+                    'user_name' => $user->name ?? null,
+                    'user_email' => $user->email ?? null,
+                    'user_username' => $user->username ?? null,
+                    'user_password' => $user->password ?? null, // Store hashed password
                     'image_path' => $filename,
                     'ready_to_print' => true,
                 ]

@@ -114,7 +114,9 @@ Route::middleware('auth')->group(function () {
     Route::prefix('workflow/secretary')->name('admin.workflow.secretary.')->group(function () {
         Route::get('/', [App\Http\Controllers\Admin\Workflow\SecretaryController::class, 'index'])->name('index');
         Route::get('/{documentRequest}', [App\Http\Controllers\Admin\Workflow\SecretaryController::class, 'show'])->name('show');
+        Route::get('/{documentRequest}/view-document', [App\Http\Controllers\Admin\Workflow\SecretaryController::class, 'viewDocument'])->name('view-document');
         Route::post('/{documentRequest}/finalize', [App\Http\Controllers\Admin\Workflow\SecretaryController::class, 'finalize'])->name('finalize');
+        Route::get('/{documentRequest}/capture-document', [App\Http\Controllers\Admin\Workflow\SecretaryController::class, 'captureDocument'])->name('capture-document');
         Route::post('/{documentRequest}/return', [App\Http\Controllers\Admin\Workflow\SecretaryController::class, 'return'])->name('return');
         Route::get('/{documentRequest}/print', [App\Http\Controllers\Admin\Workflow\SecretaryController::class, 'print'])->name('print');
         Route::post('/{documentRequest}/save-printed', [App\Http\Controllers\Admin\Workflow\SecretaryController::class, 'savePrintedDocument'])->name('save-printed');

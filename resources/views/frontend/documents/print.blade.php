@@ -446,6 +446,7 @@
     <script>
         // Function to capture document as image and save
         function captureAndSaveDocument() {
+            return new Promise(function(resolve, reject) {
             const printContainer = document.querySelector('.print-container');
             
             if (!printContainer) {
@@ -493,21 +494,37 @@
                 .then(data => {
                     document.body.removeChild(loadingMsg);
                     if (data.success) {
-                        alert('Document saved successfully!');
+                        if (!@json(isset($autoSave) && $autoSave)) {
+                            alert('Document saved successfully!');
+                        }
+                        resolve(data);
                     } else {
-                        alert('Error: ' + (data.message || 'Failed to save document'));
+                        const errorMsg = 'Error: ' + (data.message || 'Failed to save document');
+                        if (!@json(isset($autoSave) && $autoSave)) {
+                            alert(errorMsg);
+                        }
+                        reject(new Error(errorMsg));
                     }
                 })
                 .catch(error => {
                     document.body.removeChild(loadingMsg);
                     console.error('Error:', error);
-                    alert('Failed to save document. Please try again.');
+                    const errorMsg = 'Failed to save document. Please try again.';
+                    if (!@json(isset($autoSave) && $autoSave)) {
+                        alert(errorMsg);
+                    }
+                    reject(error);
                 });
             })
             .catch(error => {
                 document.body.removeChild(loadingMsg);
                 console.error('Error capturing document:', error);
-                alert('Failed to capture document. Please try again.');
+                const errorMsg = 'Failed to capture document. Please try again.';
+                if (!@json(isset($autoSave) && $autoSave)) {
+                    alert(errorMsg);
+                }
+                reject(error);
+            });
             });
         }
 
@@ -525,6 +542,21 @@
                     }, 1000);
                 });
             }
+
+            // Auto-capture and save if autoSave is enabled (for secretary finalization)
+            @if(isset($autoSave) && $autoSave)
+            setTimeout(function() {
+                captureAndSaveDocument().then(function() {
+                    // After saving, show success message and redirect
+                    alert('Document image saved successfully!');
+                    window.location.href = '{{ route("admin.workflow.secretary.index") }}';
+                }).catch(function(error) {
+                    console.error('Error saving document:', error);
+                    alert('Document saved, but image capture failed. You can view and save it manually.');
+                    window.location.href = '{{ route("admin.workflow.secretary.index") }}';
+                });
+            }, 2000); // Wait 2 seconds for page to fully render
+            @endif
         });
     </script>
 </body>

@@ -165,7 +165,7 @@
         <p style="color: #1e3a8a; font-size: 0.875rem;">This document has been approved by all required parties. You can now finalize it and mark it as ready for collection.</p>
     </div>
 
-    <form method="POST" action="{{ route('admin.workflow.secretary.finalize', $documentRequest) }}">
+    <form method="POST" action="{{ route('admin.workflow.secretary.finalize', $documentRequest) }}" id="finalizeForm">
         @csrf
         
         <div style="margin-bottom: 1.5rem;">
@@ -173,7 +173,15 @@
             <textarea name="notes" id="notes" rows="4" placeholder="Add any final notes about this document..."></textarea>
         </div>
 
-        <div style="display: flex; gap: 1rem;">
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+            <a href="{{ route('admin.workflow.secretary.view-document', $documentRequest) }}" target="_blank" class="btn" style="background: #3b82f6; color: white; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem;">
+                <svg style="width: 18px; height: 18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                </svg>
+                View Document
+            </a>
+            
             <button type="submit" class="btn btn-success">
                 <svg style="width: 18px; height: 18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
