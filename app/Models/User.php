@@ -40,6 +40,7 @@ class User extends Authenticatable
         'district',
         'date_of_issue',
         'blood_type',
+        'position', // Administrative position: 'administrative_officer', 'head_of_division', 'secretary', etc.
         // Residence fields
         'place_of_residence',
         'street',
@@ -144,5 +145,50 @@ class User extends Authenticatable
     public function faceImages()
     {
         return $this->hasMany(UserFaceImage::class);
+    }
+
+    /**
+     * Get family members added by this user.
+     */
+    public function familyMembers()
+    {
+        return $this->hasMany(FamilyMember::class);
+    }
+
+    /**
+     * Check if user has a specific position.
+     */
+    public function hasPosition($position)
+    {
+        return $this->position === $position;
+    }
+
+    /**
+     * Check if user has any of the given positions.
+     */
+    public function hasAnyPosition(array $positions)
+    {
+        return in_array($this->position, $positions);
+    }
+
+    /**
+     * Check if user can handle a workflow step based on position.
+     */
+    public function canHandleWorkflowStep($stepName)
+    {
+        $positionMap = [
+            'administrative_officer' => 'administrative_officer',
+            'head_of_division' => 'head_of_division',
+            'secretary' => 'secretary',
+            'mukhtar_validation' => 'mukhtar',
+        ];
+
+        $requiredPosition = $positionMap[$stepName] ?? null;
+        
+        if (!$requiredPosition) {
+            return false;
+        }
+
+        return $this->hasPosition($requiredPosition);
     }
 }

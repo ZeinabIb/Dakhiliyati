@@ -41,7 +41,7 @@
             </div>
             <div>
                 <label style="display: block; font-weight: 600; color: #64748b; font-size: 0.875rem; margin-bottom: 0.5rem;">Created At</label>
-                <p style="font-size: 1.125rem; font-weight: 600; color: #1a202c;">{{ $template->created_at->format('M d, Y') }}</p>
+                <p style="font-size: 1.125rem; font-weight: 600; color: #1a202c;">{{ $template->created_at ? $template->created_at->format('M d, Y') : 'N/A' }}</p>
             </div>
         </div>
         

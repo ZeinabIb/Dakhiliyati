@@ -91,5 +91,33 @@ Route::middleware('auth')->group(function () {
     ]);
     Route::post('cards/{card}/add-balance', [App\Http\Controllers\Admin\CardController::class, 'addBalance'])->name('admin.cards.add-balance');
     Route::get('users/{user}/card', [App\Http\Controllers\Admin\CardController::class, 'getByUser'])->name('admin.users.card');
+
+    // Workflow Routes
+    // Administrative Officer
+    Route::prefix('workflow/administrative-officer')->name('admin.workflow.administrative-officer.')->group(function () {
+        Route::get('/', [App\Http\Controllers\Admin\Workflow\AdministrativeOfficerController::class, 'index'])->name('index');
+        Route::get('/{documentRequest}', [App\Http\Controllers\Admin\Workflow\AdministrativeOfficerController::class, 'show'])->name('show');
+        Route::post('/{documentRequest}/claim', [App\Http\Controllers\Admin\Workflow\AdministrativeOfficerController::class, 'claim'])->name('claim');
+        Route::post('/{documentRequest}/approve', [App\Http\Controllers\Admin\Workflow\AdministrativeOfficerController::class, 'approve'])->name('approve');
+        Route::post('/{documentRequest}/return', [App\Http\Controllers\Admin\Workflow\AdministrativeOfficerController::class, 'return'])->name('return');
+    });
+
+    // Head of Division
+    Route::prefix('workflow/head-of-division')->name('admin.workflow.head-of-division.')->group(function () {
+        Route::get('/', [App\Http\Controllers\Admin\Workflow\HeadOfDivisionController::class, 'index'])->name('index');
+        Route::get('/{documentRequest}', [App\Http\Controllers\Admin\Workflow\HeadOfDivisionController::class, 'show'])->name('show');
+        Route::post('/{documentRequest}/approve', [App\Http\Controllers\Admin\Workflow\HeadOfDivisionController::class, 'approve'])->name('approve');
+        Route::post('/{documentRequest}/return', [App\Http\Controllers\Admin\Workflow\HeadOfDivisionController::class, 'return'])->name('return');
+    });
+
+    // Secretary
+    Route::prefix('workflow/secretary')->name('admin.workflow.secretary.')->group(function () {
+        Route::get('/', [App\Http\Controllers\Admin\Workflow\SecretaryController::class, 'index'])->name('index');
+        Route::get('/{documentRequest}', [App\Http\Controllers\Admin\Workflow\SecretaryController::class, 'show'])->name('show');
+        Route::post('/{documentRequest}/finalize', [App\Http\Controllers\Admin\Workflow\SecretaryController::class, 'finalize'])->name('finalize');
+        Route::post('/{documentRequest}/return', [App\Http\Controllers\Admin\Workflow\SecretaryController::class, 'return'])->name('return');
+        Route::get('/{documentRequest}/print', [App\Http\Controllers\Admin\Workflow\SecretaryController::class, 'print'])->name('print');
+        Route::post('/{documentRequest}/save-printed', [App\Http\Controllers\Admin\Workflow\SecretaryController::class, 'savePrintedDocument'])->name('save-printed');
+    });
 });
 

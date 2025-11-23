@@ -63,7 +63,7 @@
                                     </span>
                                 @endif
                             </td>
-                            <td style="color: #64748b; font-size: 0.875rem;">{{ $template->created_at->format('M d, Y') }}</td>
+                            <td style="color: #64748b; font-size: 0.875rem;">{{ $template->created_at ? $template->created_at->format('M d, Y') : 'N/A' }}</td>
                             <td>
                                 <div style="display: flex; gap: 0.5rem;">
                                     <a href="{{ route('admin.templates.show', $template) }}" class="btn btn-primary" style="padding: 0.5rem 1rem; font-size: 0.75rem;">View</a>

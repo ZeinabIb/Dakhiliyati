@@ -15,9 +15,12 @@ class AdminAuthController extends Controller
      */
     public function showLoginForm()
     {
-        // If already authenticated as admin, redirect to admin dashboard
-        if (Auth::check() && Auth::user()->hasRole('admin')) {
-            return redirect()->route('admin.dashboard');
+        // If already authenticated as admin/moi-user, redirect to admin dashboard
+        if (Auth::check()) {
+            $user = Auth::user();
+            if ($user->hasRole('admin') || $user->hasRole('moi-user') || $user->hasRole('super-admin')) {
+                return redirect()->route('admin.dashboard');
+            }
         }
 
         return view('auth.admin-login');
@@ -45,9 +48,9 @@ class AdminAuthController extends Controller
             ])->withInput($request->only('username'));
         }
 
-        // Check if user has admin role (only 'admin' role can access admin login)
-        if (!$user->hasRole('admin')) {
-            Log::warning('Admin login failed - User does not have admin role: ' . $validated['username']);
+        // Check if user has admin or moi-user role (both can access admin panel)
+        if (!$user->hasRole('admin') && !$user->hasRole('moi-user') && !$user->hasRole('super-admin')) {
+            Log::warning('Admin login failed - User does not have required role: ' . $validated['username']);
             return back()->withErrors([
                 'username' => 'You do not have permission to access the admin panel.',
             ])->withInput($request->only('username'));

@@ -16,7 +16,7 @@ class DocumentTemplateSeeder extends Seeder
         DocumentTemplate::updateOrCreate(
             ['slug' => 'criminal-record-certificate'],
             [
-                'name' => 'Criminal Record Certificate',
+                'name' => 'سجل عدلي',
                 'type' => 'criminal_record',
                 'description' => 'Lebanese Criminal Record Certificate (بيان السجل العدلي رقم ٢) - Official document from the General Directorate of Internal Security Forces',
                 'image_path' => null, // Will be uploaded later

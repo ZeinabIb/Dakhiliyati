@@ -269,7 +269,7 @@
                             </td>
                             <td>{{ $citizen->date_of_birth ? $citizen->date_of_birth->format('M d, Y') : 'N/A' }}</td>
                             <td>{{ $citizen->governorate ?? 'N/A' }}</td>
-                            <td style="color: #64748b; font-size: 0.875rem;">{{ $citizen->created_at->format('M d, Y') }}</td>
+                            <td style="color: #64748b; font-size: 0.875rem;">{{ $citizen->created_at ? $citizen->created_at->format('M d, Y') : 'N/A' }}</td>
                             <td>
                                 <div style="display: flex; gap: 0.5rem;">
                                     <a href="{{ route('admin.users.citizens.show', $citizen) }}" class="btn btn-primary" style="padding: 0.5rem 1rem; font-size: 0.75rem;">View</a>
@@ -283,9 +283,7 @@
             </table>
         </div>
         
-        <div style="padding: 1.5rem; border-top: 1px solid #e2e8f0; margin-top: 1rem;">
-            {{ $citizens->links() }}
-        </div>
+        {{ $citizens->links('vendor.pagination.modern') }}
     </div>
 @else
     <div class="card" style="text-align: center; padding: 4rem 2rem;">

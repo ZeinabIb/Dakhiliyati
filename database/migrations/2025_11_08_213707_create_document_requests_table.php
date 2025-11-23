@@ -21,7 +21,8 @@ return new class extends Migration
             $table->timestamps();
             
             // Ensure unique request numbers per user+template
-            $table->unique(['user_id', 'document_template_id', 'request_number']);
+            // Use custom name to avoid MySQL 64-character identifier limit
+            $table->unique(['user_id', 'document_template_id', 'request_number'], 'doc_req_user_tmpl_reqnum_unique');
         });
     }
 

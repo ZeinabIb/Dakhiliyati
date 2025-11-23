@@ -82,6 +82,7 @@ class UserSeeder extends Seeder
 
         // Create MOI User users (2 users)
         if ($moiUserRole) {
+            // MOI User 1 - Administrative Officer
             $moiUser1 = User::updateOrCreate(
                 ['email' => 'moiuser1@dakhiliyati.com'],
                 [
@@ -89,12 +90,14 @@ class UserSeeder extends Seeder
                     'username' => 'moiuser1',
                     'password' => Hash::make('password123'),
                     'id_number' => 'MOIUSER001',
+                    'position' => 'administrative_officer',
                 ]
             );
             if (!$moiUser1->hasRole('moi-user')) {
                 $moiUser1->roles()->attach($moiUserRole->id);
             }
 
+            // MOI User 2 - Head of Division
             $moiUser2 = User::updateOrCreate(
                 ['email' => 'moiuser2@dakhiliyati.com'],
                 [
@@ -102,10 +105,71 @@ class UserSeeder extends Seeder
                     'username' => 'moiuser2',
                     'password' => Hash::make('password123'),
                     'id_number' => 'MOIUSER002',
+                    'position' => 'head_of_division',
                 ]
             );
             if (!$moiUser2->hasRole('moi-user')) {
                 $moiUser2->roles()->attach($moiUserRole->id);
+            }
+
+            // MOI User 3 - Administrative Officer (Second Officer)
+            $moiUser3 = User::updateOrCreate(
+                ['email' => 'moiuser3@dakhiliyati.com'],
+                [
+                    'name' => 'MOI User Three',
+                    'username' => 'moiuser3',
+                    'password' => Hash::make('password123'),
+                    'id_number' => 'MOIUSER003',
+                    'position' => 'administrative_officer',
+                ]
+            );
+            if (!$moiUser3->hasRole('moi-user')) {
+                $moiUser3->roles()->attach($moiUserRole->id);
+            }
+
+            // MOI User 3 - Second Administrative Officer (for testing claiming)
+            $moiUser3 = User::updateOrCreate(
+                ['email' => 'moiuser3@dakhiliyati.com'],
+                [
+                    'name' => 'MOI User Three',
+                    'username' => 'moiuser3',
+                    'password' => Hash::make('password123'),
+                    'id_number' => 'MOIUSER003',
+                    'position' => 'administrative_officer',
+                ]
+            );
+            if (!$moiUser3->hasRole('moi-user')) {
+                $moiUser3->roles()->attach($moiUserRole->id);
+            }
+
+            // MOI User 3 - Second Administrative Officer (for testing claiming mechanism)
+            $moiUser3Admin = User::updateOrCreate(
+                ['email' => 'moiuser3@dakhiliyati.com'],
+                [
+                    'name' => 'MOI User Three',
+                    'username' => 'moiuser3',
+                    'password' => Hash::make('password123'),
+                    'id_number' => 'MOIUSER003',
+                    'position' => 'administrative_officer',
+                ]
+            );
+            if (!$moiUser3Admin->hasRole('moi-user')) {
+                $moiUser3Admin->roles()->attach($moiUserRole->id);
+            }
+
+            // Create additional MOI users for Secretary position
+            $secretaryUser = User::updateOrCreate(
+                ['email' => 'secretary@dakhiliyati.com'],
+                [
+                    'name' => 'Secretary User',
+                    'username' => 'secretary',
+                    'password' => Hash::make('password123'),
+                    'id_number' => 'SECRETARY001',
+                    'position' => 'secretary',
+                ]
+            );
+            if (!$secretaryUser->hasRole('moi-user')) {
+                $secretaryUser->roles()->attach($moiUserRole->id);
             }
         }
 

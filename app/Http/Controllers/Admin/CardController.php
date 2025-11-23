@@ -120,13 +120,24 @@ class CardController extends AdminController
     public function addBalance(Request $request, Card $card)
     {
         $validated = $request->validate([
-            'amount' => 'required|numeric|min:0.01',
+            'amount' => 'required|numeric|min:0.01|max:100000',
         ]);
 
+        $oldBalance = $card->amount;
         $card->add($validated['amount']);
+        $newBalance = $card->amount;
+
+        \Log::info('Admin added money to card', [
+            'card_id' => $card->id,
+            'user_id' => $card->user_id,
+            'amount_added' => $validated['amount'],
+            'old_balance' => $oldBalance,
+            'new_balance' => $newBalance,
+            'admin_id' => auth()->id(),
+        ]);
 
         return redirect()->back()
-            ->with('success', 'Balance added successfully.');
+            ->with('success', 'Balance added successfully. New balance: $' . number_format($newBalance, 2));
     }
 
     /**

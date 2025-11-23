@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>@yield('title', 'Dashboard') - {{ config('app.name', 'Dakhiliyati') }}</title>
+    <title>@yield('title', __('common.dashboard')) - {{ config('app.name', 'Dakhiliyati') }}</title>
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.bunny.net">
@@ -28,6 +28,41 @@
             background: #f5f7fa;
             color: #1a202c;
             line-height: 1.6;
+        }
+        
+        /* RTL Support */
+        [dir="rtl"] {
+            direction: rtl;
+        }
+        
+        [dir="rtl"] .sidebar {
+            left: auto;
+            right: 0;
+            border-right: none;
+            border-left: 1px solid #e2e8f0;
+        }
+        
+        [dir="rtl"] .main-content {
+            margin-left: 0;
+            margin-right: 280px;
+        }
+        
+        [dir="rtl"] .top-bar {
+            flex-direction: row-reverse;
+        }
+        
+        [dir="rtl"] .user-menu {
+            margin-left: 0;
+            margin-right: auto;
+        }
+        
+        [dir="rtl"] .search-bar {
+            margin-right: 0;
+            margin-left: auto;
+        }
+        
+        [dir="rtl"] .language-toggle {
+            flex-direction: row-reverse;
         }
 
         /* Sidebar */
@@ -148,34 +183,49 @@
             flex: 1;
             max-width: 600px;
             position: relative;
+            margin-right: 2rem;
         }
 
         .search-input {
             width: 100%;
-            padding: 0.75rem 1rem 0.75rem 2.75rem;
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
-            font-size: 0.875rem;
-            background: #f8fafc;
-            transition: all 0.2s;
+            padding: 0.875rem 1.25rem 0.875rem 3rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 0.9375rem;
+            background: #ffffff;
+            transition: all 0.3s ease;
+            color: #1a202c;
+        }
+
+        .search-input::placeholder {
+            color: #94a3b8;
         }
 
         .search-input:focus {
             outline: none;
-            border-color: #2563eb;
+            border-color: #6366f1;
             background: #ffffff;
-            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+        }
+
+        .search-input:hover {
+            border-color: #c7d2fe;
         }
 
         .search-icon {
             position: absolute;
-            left: 0.875rem;
+            left: 1rem;
             top: 50%;
             transform: translateY(-50%);
-            width: 18px;
-            height: 18px;
+            width: 20px;
+            height: 20px;
             color: #94a3b8;
             pointer-events: none;
+            transition: color 0.2s;
+        }
+
+        .search-bar:focus-within .search-icon {
+            color: #6366f1;
         }
 
         .user-menu {
@@ -363,6 +413,39 @@
             box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
         }
 
+        .btn-secondary {
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #e2e8f0;
+        }
+
+        .btn-secondary:hover {
+            background: #e2e8f0;
+            transform: translateY(-2px);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #10b981, #34d399);
+            color: white;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #ef4444, #f87171);
+            color: white;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+        }
+
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(239, 68, 68, 0.4);
+        }
+
         /* Form Elements */
         input[type="text"],
         input[type="date"],
@@ -455,6 +538,104 @@
                 opacity: 0;
             }
         }
+
+        /* Table Styles */
+        .table-wrapper {
+            overflow-x: auto;
+            margin-top: 1rem;
+        }
+
+        .table-wrapper table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            background: #ffffff;
+        }
+
+        .table-wrapper thead {
+            background: #f8fafc;
+        }
+
+        .table-wrapper th {
+            padding: 1rem 1.25rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.875rem;
+            color: #475569;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 2px solid #e2e8f0;
+            white-space: nowrap;
+        }
+
+        .table-wrapper td {
+            padding: 1.25rem 1.25rem;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.9375rem;
+            color: #1a202c;
+            vertical-align: middle;
+        }
+
+        .table-wrapper tbody tr {
+            transition: all 0.2s ease;
+        }
+
+        .table-wrapper tbody tr:hover {
+            background: #f8fafc;
+        }
+
+        .table-wrapper tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* Responsive table */
+        @media (max-width: 768px) {
+            .table-wrapper {
+                display: block;
+            }
+
+            .table-wrapper table {
+                display: block;
+                width: 100%;
+            }
+
+            .table-wrapper thead {
+                display: none;
+            }
+
+            .table-wrapper tbody {
+                display: block;
+            }
+
+            .table-wrapper tr {
+                display: block;
+                margin-bottom: 1rem;
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                padding: 1rem;
+                background: #ffffff;
+            }
+
+            .table-wrapper td {
+                display: block;
+                padding: 0.75rem 0;
+                border-bottom: 1px solid #f1f5f9;
+                text-align: right;
+            }
+
+            .table-wrapper td:before {
+                content: attr(data-label);
+                font-weight: 600;
+                color: #64748b;
+                display: block;
+                margin-bottom: 0.25rem;
+                text-align: left;
+            }
+
+            .table-wrapper td:last-child {
+                border-bottom: none;
+            }
+        }
     </style>
     @stack('scripts')
 </head>
@@ -482,37 +663,43 @@
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
                     </svg>
-                    Dashboard
+                    {{ __('common.dashboard') }}
                 </a>
                 <a href="{{ route('frontend.profile') }}" class="nav-item {{ request()->routeIs('frontend.profile*') ? 'active' : '' }}">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
                     </svg>
-                    Profile
+                    {{ __('common.profile') }}
+                </a>
+                <a href="{{ route('frontend.family-members.index') }}" class="nav-item {{ request()->routeIs('frontend.family-members.*') ? 'active' : '' }}">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                    </svg>
+                    {{ __('common.family_members') }}
                 </a>
                 <a href="{{ route('frontend.documents.request') }}" class="nav-item {{ request()->routeIs('frontend.documents.*') ? 'active' : '' }}">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414A1 1 0 0119 7.414V19a2 2 0 01-2 2z"></path>
                     </svg>
-                    Request Document
+                    {{ __('common.request_document') }}
                 </a>
                 <a href="{{ route('frontend.documents.history') }}" class="nav-item {{ request()->routeIs('frontend.documents.history') ? 'active' : '' }}">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                     </svg>
-                    Document History
+                    {{ __('common.document_history') }}
                 </a>
                 <a href="{{ route('frontend.appointments.index') }}" class="nav-item {{ request()->routeIs('frontend.appointments.*') ? 'active' : '' }}">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
                     </svg>
-                    Schedule Appointment
+                    {{ __('common.schedule_appointment') }}
                 </a>
                 <a href="{{ route('frontend.digital-card.request') }}" class="nav-item {{ request()->routeIs('frontend.digital-card.*') ? 'active' : '' }}">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
                     </svg>
-                    Digital Card
+                    {{ __('common.digital_card') }}
                 </a>
             </div>
         </nav>
@@ -526,9 +713,22 @@
                 <svg class="search-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                 </svg>
-                <input type="text" class="search-input" placeholder="Search anything in Dakhiliyati...">
+                <input type="text" class="search-input" placeholder="{{ __('common.search_placeholder') }}">
             </div>
             <div class="user-menu" style="margin-left: auto; display: flex; align-items: center; gap: 1rem;">
+                <!-- Language Toggle -->
+                <div class="language-toggle" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem; border-radius: 8px; background: #f1f5f9;">
+                    <a href="{{ route('frontend.language.switch', 'ar') }}" 
+                       class="language-btn {{ app()->getLocale() === 'ar' ? 'active' : '' }}"
+                       style="padding: 0.375rem 0.75rem; border-radius: 6px; text-decoration: none; font-size: 0.875rem; font-weight: 600; color: {{ app()->getLocale() === 'ar' ? '#2563eb' : '#64748b' }}; background: {{ app()->getLocale() === 'ar' ? '#ffffff' : 'transparent' }}; transition: all 0.2s;">
+                        عربي
+                    </a>
+                    <a href="{{ route('frontend.language.switch', 'en') }}" 
+                       class="language-btn {{ app()->getLocale() === 'en' ? 'active' : '' }}"
+                       style="padding: 0.375rem 0.75rem; border-radius: 6px; text-decoration: none; font-size: 0.875rem; font-weight: 600; color: {{ app()->getLocale() === 'en' ? '#2563eb' : '#64748b' }}; background: {{ app()->getLocale() === 'en' ? '#ffffff' : 'transparent' }}; transition: all 0.2s;">
+                        EN
+                    </a>
+                </div>
                 @auth
                     <div style="display: flex; align-items: center; gap: 0.75rem;">
                         <div class="user-avatar">{{ strtoupper(substr(auth()->user()->name ?? auth()->user()->username ?? 'U', 0, 1)) }}</div>
@@ -538,7 +738,7 @@
                                 @if(auth()->user()->roles->isNotEmpty())
                                     {{ auth()->user()->roles->first()->name }}
                                 @else
-                                    Citizen
+                                    {{ __('common.citizen') }}
                                 @endif
                             </div>
                         </div>
@@ -546,7 +746,7 @@
                     <form action="{{ route('auth.logout') }}" method="POST" style="margin: 0;">
                         @csrf
                         <button type="submit" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.75rem;">
-                            Logout
+                            {{ __('common.logout') }}
                         </button>
                     </form>
                 @else

@@ -26,13 +26,18 @@ class UserController extends AdminController
         
         if (!$citizenRole) {
             \Log::warning('Citizen role not found in database');
-            $citizens = collect([]);
+            $citizens = \Illuminate\Pagination\LengthAwarePaginator::make([], 0, 15);
         } else {
             $citizens = User::whereHas('roles', function ($query) use ($citizenRole) {
                 $query->where('roles.id', $citizenRole->id);
-            })->latest()->paginate(15);
+            })
+            ->with('roles')
+            ->latest()
+            ->paginate(15)
+            ->withPath(route('admin.users.citizens'));
             
-            \Log::info('Citizens query result: ' . $citizens->total() . ' total citizens found');
+            \Log::info('Citizens query result: ' . $citizens->total() . ' total citizens found, ' . $citizens->count() . ' on current page');
+            \Log::info('Current page: ' . $citizens->currentPage() . ', First item: ' . $citizens->firstItem() . ', Last item: ' . $citizens->lastItem());
         }
 
         return view('admin.users.citizens', compact('citizens'));
@@ -104,6 +109,7 @@ class UserController extends AdminController
      */
     public function show(User $user)
     {
+        $user->load('card');
         return view('admin.users.show', compact('user'));
     }
 

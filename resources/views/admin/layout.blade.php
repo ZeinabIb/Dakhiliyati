@@ -437,6 +437,202 @@
             border-color: #6366f1;
             background: #ede9fe;
         }
+
+        /* Modern Pagination Styles */
+        .modern-pagination {
+            width: 100%;
+        }
+
+        .modern-pagination .pagination-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+            padding: 2rem 1.5rem;
+            border-top: 1px solid #e2e8f0;
+            background: linear-gradient(to bottom, #ffffff, #f8fafc);
+        }
+
+        .modern-pagination .pagination-info {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: #64748b;
+            font-size: 0.9375rem;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+            padding: 0.875rem 1.75rem;
+            background: #ffffff;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+
+        .modern-pagination .pagination-info strong {
+            color: #6366f1;
+            font-weight: 700;
+            margin: 0 0.25rem;
+        }
+
+        .modern-pagination .pagination {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .modern-pagination .page-item {
+            display: inline-block;
+            margin: 0;
+        }
+
+        .modern-pagination .page-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            min-width: 44px;
+            height: 44px;
+            padding: 0.625rem 1rem;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.875rem;
+            text-decoration: none;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 2px solid #e2e8f0;
+            background: #ffffff;
+            color: #475569;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .modern-pagination .page-link::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 0;
+        }
+
+        .modern-pagination .page-link > * {
+            position: relative;
+            z-index: 1;
+        }
+
+        .modern-pagination .page-link:hover {
+            border-color: #6366f1;
+            color: #6366f1;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
+            background: linear-gradient(135deg, #f8fafc, #ffffff);
+        }
+
+        .modern-pagination .page-link:hover::before {
+            opacity: 0.05;
+        }
+
+        .modern-pagination .page-item.active .page-link {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: white;
+            border-color: #6366f1;
+            box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
+            cursor: default;
+            transform: scale(1.05);
+        }
+
+        .modern-pagination .page-item.active .page-link::before {
+            opacity: 0;
+        }
+
+        .modern-pagination .page-item.active .page-link:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
+        }
+
+        .modern-pagination .page-item.disabled .page-link {
+            background: #f8fafc;
+            color: #cbd5e1;
+            border-color: #e2e8f0;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        .modern-pagination .page-item.disabled .page-link::before {
+            display: none;
+        }
+
+        .modern-pagination .page-item.disabled .page-link:hover {
+            background: #f8fafc;
+            border-color: #e2e8f0;
+            color: #cbd5e1;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .modern-pagination .page-ellipsis {
+            color: #cbd5e1;
+            font-weight: 700;
+            cursor: default;
+            border: none;
+            background: transparent;
+        }
+
+        .modern-pagination .page-ellipsis:hover {
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* Smooth animations */
+        @keyframes paginationPulse {
+            0%, 100% {
+                transform: scale(1.05);
+            }
+            50% {
+                transform: scale(1.1);
+            }
+        }
+
+        .modern-pagination .page-item.active .page-link {
+            animation: paginationPulse 2s ease-in-out infinite;
+        }
+
+        /* Responsive pagination */
+        @media (max-width: 768px) {
+            .modern-pagination .pagination {
+                gap: 0.375rem;
+            }
+            
+            .modern-pagination .page-link {
+                min-width: 40px;
+                height: 40px;
+                font-size: 0.8125rem;
+                padding: 0.5rem 0.75rem;
+            }
+            
+            .modern-pagination .pagination-info {
+                font-size: 0.8125rem;
+                padding: 0.75rem 1.25rem;
+            }
+        }
+
+        /* Ensure pagination container is styled */
+        .pagination-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+        }
     </style>
 </head>
 <body>
@@ -486,6 +682,24 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414A1 1 0 0119 7.414V19a2 2 0 01-2 2z"></path>
                 </svg>
                 Document Requests
+            </a>
+            <a href="{{ route('admin.workflow.administrative-officer.index') }}" class="nav-item {{ request()->routeIs('admin.workflow.administrative-officer.*') ? 'active' : '' }}">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path>
+                </svg>
+                Administrative Officer
+            </a>
+            <a href="{{ route('admin.workflow.head-of-division.index') }}" class="nav-item {{ request()->routeIs('admin.workflow.head-of-division.*') ? 'active' : '' }}">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                </svg>
+                Head of Division
+            </a>
+            <a href="{{ route('admin.workflow.secretary.index') }}" class="nav-item {{ request()->routeIs('admin.workflow.secretary.*') ? 'active' : '' }}">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414A1 1 0 0119 7.414V19a2 2 0 01-2 2z"></path>
+                </svg>
+                Secretary
             </a>
             <a href="{{ route('admin.feedback.index') }}" class="nav-item {{ request()->routeIs('admin.feedback.*') ? 'active' : '' }}">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">

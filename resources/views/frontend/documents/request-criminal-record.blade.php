@@ -1,10 +1,10 @@
 @extends('frontend.layout')
 
-@section('title', 'Request Criminal Record Certificate')
+@section('title', __('common.request_document') . ' - ' . __('common.criminal_record'))
 
 @section('content')
 <div class="card">
-    <div class="card-title">استخراج سجل عدلي (Criminal Record Certificate)</div>
+    <div class="card-title">استخراج {{ __('common.criminal_record') }}</div>
     
     <!-- Instructions Section -->
     <div style="background: #f8fafc; border-radius: 12px; padding: 1.5rem; margin-bottom: 2rem; border-left: 4px solid #6366f1;">
@@ -29,25 +29,41 @@
         </div>
     </div>
 
+    <!-- Request For Selection -->
+    @if($familyMembers->count() > 0)
+    <div style="background: #f8fafc; border-radius: 8px; padding: 1.5rem; margin-bottom: 2rem; border-left: 4px solid #6366f1;">
+        <h4 style="margin: 0 0 1rem 0; color: #1a202c;">Request Document For</h4>
+        <div style="margin-bottom: 1rem;">
+            <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #1a202c;">Select Person</label>
+            <select name="family_member_id" id="familyMemberSelect" style="width: 100%; padding: 0.75rem; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 1rem;">
+                <option value="">Myself ({{ $user->name }})</option>
+                @foreach($familyMembers as $member)
+                    <option value="{{ $member->id }}">{{ $member->full_name }} @if($member->relationship)({{ $member->relationship }})@endif</option>
+                @endforeach
+            </select>
+        </div>
+    </div>
+    @endif
+
     <!-- User Information (Auto-filled) -->
-    <div style="background: #f1f5f9; border-radius: 8px; padding: 1.5rem; margin-bottom: 2rem;">
-        <h4 style="margin: 0 0 1rem 0; color: #1a202c;">Your Information (Auto-filled)</h4>
+    <div style="background: #f1f5f9; border-radius: 8px; padding: 1.5rem; margin-bottom: 2rem;" id="personInfo">
+        <h4 style="margin: 0 0 1rem 0; color: #1a202c;">Information (Auto-filled)</h4>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
             <div>
                 <div style="font-size: 0.875rem; color: #64748b; margin-bottom: 0.25rem;">Name</div>
-                <div style="font-weight: 600; color: #1a202c;">{{ $user->name ?? 'N/A' }}</div>
+                <div style="font-weight: 600; color: #1a202c;" id="infoName">{{ $user->name ?? 'N/A' }}</div>
             </div>
             <div>
                 <div style="font-size: 0.875rem; color: #64748b; margin-bottom: 0.25rem;">Surname</div>
-                <div style="font-weight: 600; color: #1a202c;">{{ $user->surname ?? 'N/A' }}</div>
+                <div style="font-weight: 600; color: #1a202c;" id="infoSurname">{{ $user->surname ?? 'N/A' }}</div>
             </div>
             <div>
                 <div style="font-size: 0.875rem; color: #64748b; margin-bottom: 0.25rem;">ID Number</div>
-                <div style="font-weight: 600; color: #1a202c;">{{ $user->id_number ?? 'N/A' }}</div>
+                <div style="font-weight: 600; color: #1a202c;" id="infoIdNumber">{{ $user->id_number ?? 'N/A' }}</div>
             </div>
             <div>
                 <div style="font-size: 0.875rem; color: #64748b; margin-bottom: 0.25rem;">Governorate</div>
-                <div style="font-weight: 600; color: #1a202c;">{{ $user->governorate ?? 'N/A' }}</div>
+                <div style="font-weight: 600; color: #1a202c;" id="infoGovernorate">{{ $user->governorate ?? 'N/A' }}</div>
             </div>
         </div>
     </div>
@@ -145,5 +161,39 @@
     </form>
 </div>
 
+@if($familyMembers->count() > 0)
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const familyMemberSelect = document.getElementById('familyMemberSelect');
+    const familyMembers = @json($familyMembersData ?? []);
+    const userData = {
+        name: '{{ $user->name }}',
+        surname: '{{ $user->surname ?? '' }}',
+        id_number: '{{ $user->id_number ?? '' }}',
+        governorate: '{{ $user->governorate ?? '' }}',
+    };
+
+    familyMemberSelect.addEventListener('change', function() {
+        const selectedId = this.value;
+        let selectedData = userData; // Default to user data
+
+        if (selectedId) {
+            const selectedMember = familyMembers.find(m => m.id == selectedId);
+            if (selectedMember) {
+                selectedData = selectedMember;
+            }
+        }
+
+        // Update displayed information
+        document.getElementById('infoName').textContent = selectedData.name || 'N/A';
+        document.getElementById('infoSurname').textContent = selectedData.surname || 'N/A';
+        document.getElementById('infoIdNumber').textContent = selectedData.id_number || 'N/A';
+        document.getElementById('infoGovernorate').textContent = selectedData.governorate || 'N/A';
+    });
+});
+</script>
+@endpush
+@endif
 @endsection
 

@@ -59,13 +59,66 @@
 <!-- Document Tracking Section -->
 <div class="card">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-        <div class="card-title" style="margin: 0;">Document Requests Tracking</div>
-        <a href="{{ route('admin.documents.index') }}" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.875rem;">View All</a>
+        <div class="card-title" style="margin: 0;">Workflow Requests</div>
+        @auth
+            @if(auth()->user()->position === 'administrative_officer')
+                <a href="{{ route('admin.workflow.administrative-officer.index') }}" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.875rem;">View All</a>
+            @elseif(auth()->user()->position === 'head_of_division')
+                <a href="{{ route('admin.workflow.head-of-division.index') }}" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.875rem;">View All</a>
+            @elseif(auth()->user()->position === 'secretary')
+                <a href="{{ route('admin.workflow.secretary.index') }}" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.875rem;">View All</a>
+            @else
+                <a href="{{ route('admin.documents.index') }}" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.875rem;">View All</a>
+            @endif
+        @endauth
     </div>
-    <div style="color: #64748b; text-align: center; padding: 2rem;">
-        <p>No document requests yet</p>
-        <p style="font-size: 0.875rem; margin-top: 0.5rem;">Document requests from citizens will appear here</p>
-    </div>
+    @auth
+        @if(auth()->user()->position && $pendingWorkflowRequests > 0)
+            <div style="background: #ede9fe; border-left: 4px solid #6366f1; padding: 1rem; border-radius: 8px; margin-bottom: 1rem;">
+                <div style="font-weight: 600; color: #6366f1; margin-bottom: 0.5rem;">
+                    {{ $pendingWorkflowRequests }} Pending Request{{ $pendingWorkflowRequests > 1 ? 's' : '' }}
+                </div>
+                <div style="font-size: 0.875rem; color: #5b21b6;">
+                    @if(auth()->user()->position === 'administrative_officer')
+                        You have {{ $pendingWorkflowRequests }} request(s) waiting for review as Administrative Officer.
+                    @elseif(auth()->user()->position === 'head_of_division')
+                        You have {{ $pendingWorkflowRequests }} request(s) waiting for approval as Head of Division.
+                    @elseif(auth()->user()->position === 'secretary')
+                        You have {{ $pendingWorkflowRequests }} request(s) ready for finalization as Secretary.
+                    @endif
+                </div>
+            </div>
+            <div style="text-align: center;">
+                @if(auth()->user()->position === 'administrative_officer')
+                    <a href="{{ route('admin.workflow.administrative-officer.index') }}" class="btn btn-primary">Go to Administrative Officer Workflow</a>
+                @elseif(auth()->user()->position === 'head_of_division')
+                    <a href="{{ route('admin.workflow.head-of-division.index') }}" class="btn btn-primary">Go to Head of Division Workflow</a>
+                @elseif(auth()->user()->position === 'secretary')
+                    <a href="{{ route('admin.workflow.secretary.index') }}" class="btn btn-primary">Go to Secretary Workflow</a>
+                @endif
+            </div>
+        @else
+            <div style="color: #64748b; text-align: center; padding: 2rem;">
+                @if(auth()->user()->position)
+                    <p>No pending workflow requests</p>
+                    <p style="font-size: 0.875rem; margin-top: 0.5rem;">
+                        @if(auth()->user()->position === 'administrative_officer')
+                            New document requests will appear in your workflow queue.
+                        @elseif(auth()->user()->position === 'head_of_division')
+                            Requests approved by Administrative Officers will appear here.
+                        @elseif(auth()->user()->position === 'secretary')
+                            Requests approved by Head of Division will appear here.
+                        @else
+                            Document requests from citizens will appear here.
+                        @endif
+                    </p>
+                @else
+                    <p>No document requests yet</p>
+                    <p style="font-size: 0.875rem; margin-top: 0.5rem;">Document requests from citizens will appear here</p>
+                @endif
+            </div>
+        @endif
+    @endauth
 </div>
 
 <!-- Feedback Section -->

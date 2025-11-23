@@ -149,7 +149,13 @@ class OcrController extends AdminController
             // Extract face image if processing front side
             $faceImageBase64 = null;
             if ($request->input('side') === 'front') {
+                \Log::info('Attempting to extract face image from front side');
                 $faceImageBase64 = $this->extractFaceImageAsBase64($imageContent);
+                if ($faceImageBase64) {
+                    \Log::info('Face image extracted successfully');
+                } else {
+                    \Log::warning('Face image extraction returned null - no face detected or extraction failed');
+                }
             }
 
             $imageAnnotator->close();
@@ -335,12 +341,16 @@ class OcrController extends AdminController
     private function extractFaceImageAsBase64($imageData)
     {
         try {
+            \Log::info('Starting face image extraction');
+            
             // Get credentials
             $credentials = $this->getCredentials();
             if (!$credentials) {
                 \Log::warning('Google Cloud credentials not found for face extraction');
                 return null;
             }
+
+            \Log::info('Credentials found, initializing Vision API client');
 
             // Initialize Google Cloud Vision client
             $imageAnnotator = new ImageAnnotatorClient([
@@ -364,6 +374,8 @@ class OcrController extends AdminController
             $batchRequest = new BatchAnnotateImagesRequest();
             $batchRequest->setRequests([$annotateRequest]);
 
+            \Log::info('Sending face detection request to Google Cloud Vision API');
+
             // Perform face detection
             $response = $imageAnnotator->batchAnnotateImages($batchRequest);
             $responses = $response->getResponses();
@@ -372,11 +384,15 @@ class OcrController extends AdminController
                 $firstResponse = $responses[0];
                 $faces = $firstResponse->getFaceAnnotations();
 
+                \Log::info('Face detection response received. Faces found: ' . ($faces ? count($faces) : 0));
+
                 if ($faces && count($faces) > 0) {
                     // Get the first (largest) face
                     $face = $faces[0];
                     $boundingPoly = $face->getBoundingPoly();
                     $vertices = $boundingPoly->getVertices();
+
+                    \Log::info('Processing face with ' . count($vertices) . ' vertices');
 
                     if (count($vertices) >= 4) {
                         $verticesArray = [];
@@ -391,17 +407,21 @@ class OcrController extends AdminController
                         $x2 = max(array_column($verticesArray, 'x'));
                         $y2 = max(array_column($verticesArray, 'y'));
 
+                        \Log::info("Face bounding box: x1=$x1, y1=$y1, x2=$x2, y2=$y2");
+
                         // Check if GD extension is available
                         if (!function_exists('imagecreatefromstring')) {
-                            \Log::warning('GD extension not available. Cannot extract face image.');
+                            \Log::error('GD extension not available. Cannot extract face image.');
                             $imageAnnotator->close();
                             return null;
                         }
 
+                        \Log::info('GD extension available, loading image');
+
                         // Load original image
                         $originalImage = \imagecreatefromstring($imageData);
                         if (!$originalImage) {
-                            \Log::warning('Failed to create image from string');
+                            \Log::error('Failed to create image from string');
                             $imageAnnotator->close();
                             return null;
                         }
@@ -410,12 +430,16 @@ class OcrController extends AdminController
                         $width = \imagesx($originalImage);
                         $height = \imagesy($originalImage);
 
+                        \Log::info("Original image dimensions: {$width}x{$height}");
+
                         // Calculate crop coordinates (add padding)
                         $padding = 20;
                         $cropX = max(0, $x1 - $padding);
                         $cropY = max(0, $y1 - $padding);
                         $cropWidth = min($width - $cropX, $x2 - $x1 + ($padding * 2));
                         $cropHeight = min($height - $cropY, $y2 - $y1 + ($padding * 2));
+
+                        \Log::info("Crop coordinates: x=$cropX, y=$cropY, width=$cropWidth, height=$cropHeight");
 
                         // Create cropped image
                         $croppedImage = \imagecrop($originalImage, [
@@ -426,29 +450,48 @@ class OcrController extends AdminController
                         ]);
 
                         if ($croppedImage) {
+                            \Log::info('Face image cropped successfully');
+                            
                             // Capture cropped image as base64
                             ob_start();
                             \imagejpeg($croppedImage, null, 90);
-                            $imageData = ob_get_clean();
-                            $base64 = base64_encode($imageData);
+                            $croppedImageData = ob_get_clean();
                             
-                            \imagedestroy($croppedImage);
-                            \imagedestroy($originalImage);
-                            $imageAnnotator->close();
+                            if ($croppedImageData) {
+                                $base64 = base64_encode($croppedImageData);
+                                
+                                \imagedestroy($croppedImage);
+                                \imagedestroy($originalImage);
+                                $imageAnnotator->close();
 
-                            return 'data:image/jpeg;base64,' . $base64;
+                                \Log::info('Face image extracted and encoded successfully. Base64 length: ' . strlen($base64));
+                                return 'data:image/jpeg;base64,' . $base64;
+                            } else {
+                                \Log::error('Failed to capture cropped image data');
+                                \imagedestroy($croppedImage);
+                            }
+                        } else {
+                            \Log::error('Failed to crop face image - imagecrop returned false');
                         }
 
                         \imagedestroy($originalImage);
+                    } else {
+                        \Log::warning('Face vertices count is less than 4: ' . count($vertices));
                     }
+                } else {
+                    \Log::warning('No faces detected in the image');
                 }
+            } else {
+                \Log::warning('No response from face detection API');
             }
 
             $imageAnnotator->close();
         } catch (\Exception $e) {
             \Log::error('Face extraction error: ' . $e->getMessage());
+            \Log::error('Face extraction error trace: ' . $e->getTraceAsString());
         }
 
+        \Log::warning('Face extraction completed but returned null');
         return null;
     }
 }

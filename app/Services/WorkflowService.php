@@ -21,13 +21,15 @@ class WorkflowService
     {
         // Stage 1: Administrative Officer (أمين الخدمة)
         // Reviews the submitted application and checks ISF criminal database
+        // Initially unassigned - any officer with this position can claim it
         WorkflowStep::create([
             'document_request_id' => $documentRequest->id,
             'step_name' => 'administrative_officer',
             'step_label' => 'Administrative Officer Review',
             'step_order' => 1,
             'assigned_to_role' => 'moi-user',
-            'status' => 'in_progress', // First step starts immediately
+            'assigned_to_position' => 'administrative_officer',
+            'status' => 'pending', // Pending until an officer claims it
         ]);
 
         // Stage 2: Head of Division (رئيس الدائرة)
@@ -38,6 +40,7 @@ class WorkflowService
             'step_label' => 'Head of Division Approval',
             'step_order' => 2,
             'assigned_to_role' => 'moi-user',
+            'assigned_to_position' => 'head_of_division',
             'status' => 'pending',
         ]);
 
@@ -49,10 +52,11 @@ class WorkflowService
             'step_label' => 'Secretary Finalization',
             'step_order' => 3,
             'assigned_to_role' => 'moi-user',
+            'assigned_to_position' => 'secretary',
             'status' => 'pending',
         ]);
 
-        // Set initial status - starts with Administrative Officer
+        // Set initial status - waiting for an officer to claim
         $documentRequest->update([
             'status' => 'ministry_review',
             'current_step' => 'administrative_officer',
@@ -198,7 +202,13 @@ class WorkflowService
      */
     public function assignUserToStep(WorkflowStep $step, User $user): bool
     {
-        if (!$user->hasRole($step->assigned_to_role)) {
+        // Check if user has the required role
+        if ($step->assigned_to_role && !$user->hasRole($step->assigned_to_role)) {
+            return false;
+        }
+
+        // Check if user has the required position
+        if ($step->assigned_to_position && !$user->hasPosition($step->assigned_to_position)) {
             return false;
         }
 

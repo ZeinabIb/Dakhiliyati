@@ -13,6 +13,7 @@ class WorkflowStep extends Model
         'step_label',
         'step_order',
         'assigned_to_role',
+        'assigned_to_position', // Position required for this step
         'assigned_to_user_id',
         'status',
         'notes',
