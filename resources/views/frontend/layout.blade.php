@@ -637,6 +637,10 @@
             }
         }
     </style>
+    
+    <!-- Elfsight AI Chatbot | Untitled AI Chatbot -->
+    <script src="https://elfsightcdn.com/platform.js" async></script>
+    
     @stack('scripts')
 </head>
 <body>
@@ -791,5 +795,8 @@
             }, 4000);
         }
     </script>
+    
+    <!-- Elfsight AI Chatbot | Untitled AI Chatbot -->
+    <div class="elfsight-app-bf9c1ebc-fbda-457f-8045-5e10bdc6e13d" data-elfsight-app-lazy></div>
 </body>
 </html>
